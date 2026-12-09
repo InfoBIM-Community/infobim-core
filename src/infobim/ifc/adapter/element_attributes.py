@@ -2,6 +2,7 @@ from typing import Any, ClassVar, Dict, List, Set
 
 from infobim.ifc.adapter.element_values import IfcValueText
 from infobim.ifc.adapter.ifc_datatype import IfcDatatype
+from infobim.ifc.adapter.term_labels import IfcTermLabels
 
 
 class IfcElementAttributes:
@@ -9,7 +10,8 @@ class IfcElementAttributes:
     What an IfcElement has beyond the fields every element shows: the attributes its own class declares in the IFC
     schema (the ``PredefinedType`` of an IfcWall, the ``OverallHeight`` of an IfcDoor). Which they are depends on the
     real class of the element, so they are read from the schema and from the element, and no facade has to declare
-    them. Each one is a field the person can read and change: it says its datatype, and the values an enumeration takes.
+    them. Each one is a field the person can read and change: it says its datatype, and the values an enumeration takes, and
+    its labels in the languages the IFC dictionary names it in.
     The property sets are not here: ``infobim ifc --pset`` lists them.
     """
 
@@ -24,6 +26,7 @@ class IfcElementAttributes:
             kind: Any = attribute.type_of_attribute()
             field: Dict[str, Any] = {
                 "name": name,
+                "labels": IfcTermLabels.attribute(name),
                 "editable": True,
                 "datatype": IfcDatatype.of_kind(kind),
                 "values": IfcValueText.of(getattr(element, name)),

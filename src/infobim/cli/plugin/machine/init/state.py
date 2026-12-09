@@ -12,6 +12,7 @@ class InfoBIMInitProcessState(InfoBIMInitProcessStatePort):
 
     UNDEFINED = "__undefined__"
     SERVE_SHORTCUT_READY = "__serve_shortcut_ready__"
+    NODE_DEPENDENCIES_READY = "__node_dependencies_ready__"
 
     def __init__(self, _: str) -> None:
         self._labels: Dict[str, str] = {}

@@ -1,6 +1,7 @@
 from typing import Any, Dict, List
 
 from infobim.ifc.adapter.element_values import IfcValueText
+from infobim.ifc.adapter.term_labels import IfcTermLabels
 
 
 class IfcElementPropertySets:
@@ -11,15 +12,16 @@ class IfcElementPropertySets:
 
     @classmethod
     def read(cls, element: Any) -> List[Dict[str, Any]]:
-        """Each set, by its name, as ``{"name": …, "properties": [{"name": …, "values": […]}]}``."""
+        """Each set, by its name, as ``{"name": …, "labels": {…}, "properties": [{"name": …, "labels": {…}, "values": […]}]}``."""
         import ifcopenshell.util.element
 
         sets: Dict[str, Dict[str, Any]] = ifcopenshell.util.element.get_psets(element)
         return [
             {
                 "name": set_name,
+                "labels": IfcTermLabels.property_set(set_name),
                 "properties": [
-                    {"name": property_name, "values": IfcValueText.of(value)}
+                    {"name": property_name, "labels": IfcTermLabels.of(property_name), "values": IfcValueText.of(value)}
                     for property_name, value in sets[set_name].items()
                     if property_name != "id"
                 ],

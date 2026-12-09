@@ -4,7 +4,11 @@ from typing import Any, ClassVar, Dict, List, Optional, Type
 from ontobdc.shared.adapter.loader import CapabilityLoader
 from ontobdc.cli.domain.port.command import CliCommandPort
 from ontobdc.cli.domain.model.command import CliCommandMetadata
+from ontobdc.shared.adapter.capability import CapabilityExecutor
 from ontobdc.shared.adapter.parameter import RequiredParameter
+from ontobdc.container.plugin.capability.loader.container import (
+    StorageContainerDataLoaderCapability,
+)
 from ontobdc.cli.domain.request.command import CliCommandRequest
 from ontobdc.cli.domain.response.command import TreeCommandResponse
 from ontobdc.shared.domain.port.capability import CapabilityPort
@@ -171,10 +175,17 @@ class ProjectInspectCommand(CliCommandPort):
             branches=[info_branch, models_branch, drawings_branch],
         )
 
+        # What the container says of itself (its id, title and description) is what a reader that opens the
+        # project by its title needs; the container's loader says it, and fails when the container has none.
+        container_data: Dict[str, Any] = CapabilityExecutor.execute(
+            StorageContainerDataLoaderCapability(),
+            self._request.context,
+        )
+
         return TreeCommandResponse(
             title="InfoBIM Project",
             description=f"Tree view of the Project «{project_path.name}».",
-            content={"tree": tree},
+            content={**container_data, "tree": tree},
         )
 
     def _load_tree(

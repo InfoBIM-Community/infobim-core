@@ -1,0 +1,471 @@
+statechart:
+  name: StandardInfoBIMIfcElementFederate
+  label:
+    en: "InfoBIM IFC Element Federation"
+    pt-br: "Federalização de Elemento IFC do InfoBIM"
+  description:
+    en: "Statechart for federating an IFC element of an InfoBIM project."
+    pt-br: "Statechart para federalizar um elemento IFC de um projeto do InfoBIM."
+
+  root state:
+    name: standard_ifc_element_federate
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the directory of the federation is looked for."
+          pt-br: "Estado inicial antes de o diretório da federalização ser procurado."
+        transitions:
+          - target: federated_directory_ready
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.FEDERATED_DIRECTORY_READY)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.FEDERATED_DIRECTORY_READY)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.UNDEFINED, to_state = IfcElementFederateProcessStatePort.FEDERATED_DIRECTORY_READY)
+
+      - name: federated_directory_ready
+        label:
+          en: "Federated Directory Ready"
+          pt-br: "Diretório de Federalização Pronto"
+        description:
+          en: "The reserved InfoBIM dataset has the directory payload/federated."
+          pt-br: "O dataset reservado do InfoBIM tem o diretório payload/federated."
+        transitions:
+          - target: ifc_element_found
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_ELEMENT_FOUND)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_ELEMENT_FOUND)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.FEDERATED_DIRECTORY_READY, to_state = IfcElementFederateProcessStatePort.IFC_ELEMENT_FOUND)
+
+      - name: ifc_element_found
+        label:
+          en: "IFC Element Found"
+          pt-br: "Elemento IFC Encontrado"
+        description:
+          en: "The IFC model holds an IfcElement with the GlobalId."
+          pt-br: "O modelo IFC contém um IfcElement com o GlobalId."
+        transitions:
+          - target: units_declared
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.UNITS_DECLARED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.UNITS_DECLARED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_ELEMENT_FOUND, to_state = IfcElementFederateProcessStatePort.UNITS_DECLARED)
+
+      - name: units_declared
+        label:
+          en: "Units Declared"
+          pt-br: "Unidades Declaradas"
+        description:
+          en: "The IfcProject of the project declares a unit of every type the IFC model declares."
+          pt-br: "O IfcProject do projeto declara uma unidade de cada tipo que o modelo IFC declara."
+        transitions:
+          - target: ifc_element_copied
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_ELEMENT_COPIED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_ELEMENT_COPIED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.UNITS_DECLARED, to_state = IfcElementFederateProcessStatePort.IFC_ELEMENT_COPIED)
+
+      - name: ifc_element_copied
+        label:
+          en: "IFC Element Copied"
+          pt-br: "Elemento IFC Copiado"
+        description:
+          en: "A new IFC file of the federation directory, named by the GlobalId, holds the IfcProject of the project and the element with its attributes."
+          pt-br: "Um novo arquivo IFC do diretório de federalização, com o GlobalId como nome, contém o IfcProject do projeto e o elemento com os seus atributos."
+        transitions:
+          - target: ifc_owner_history_copied
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_OWNER_HISTORY_COPIED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_OWNER_HISTORY_COPIED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_ELEMENT_COPIED, to_state = IfcElementFederateProcessStatePort.IFC_OWNER_HISTORY_COPIED)
+
+      - name: ifc_owner_history_copied
+        label:
+          en: "IFC Owner History Copied"
+          pt-br: "Histórico de Propriedade IFC Copiado"
+        description:
+          en: "The IfcOwnerHistory of the element was copied to the new IFC file and is linked to the element there."
+          pt-br: "O IfcOwnerHistory do elemento foi copiado para o novo arquivo IFC e está ligado ao elemento nele."
+        transitions:
+          - target: ifc_object_placement_copied
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_OBJECT_PLACEMENT_COPIED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_OBJECT_PLACEMENT_COPIED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_OWNER_HISTORY_COPIED, to_state = IfcElementFederateProcessStatePort.IFC_OBJECT_PLACEMENT_COPIED)
+
+      - name: ifc_object_placement_copied
+        label:
+          en: "IFC Object Placement Copied"
+          pt-br: "Posicionamento de Objeto IFC Copiado"
+        description:
+          en: "The IfcObjectPlacement of the element was copied to the new IFC file and is linked to the element there."
+          pt-br: "O IfcObjectPlacement do elemento foi copiado para o novo arquivo IFC e está ligado ao elemento nele."
+        transitions:
+          - target: ifc_representation_copied
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_REPRESENTATION_COPIED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_REPRESENTATION_COPIED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_OBJECT_PLACEMENT_COPIED, to_state = IfcElementFederateProcessStatePort.IFC_REPRESENTATION_COPIED)
+
+      - name: ifc_representation_copied
+        label:
+          en: "IFC Representation Copied"
+          pt-br: "Representação IFC Copiada"
+        description:
+          en: "The representation of the element was copied to the new IFC file and is linked to the element there."
+          pt-br: "A representação do elemento foi copiada para o novo arquivo IFC e está ligada ao elemento nele."
+        transitions:
+          - target: ifc_representation_contexts_registered
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_REPRESENTATION_CONTEXTS_REGISTERED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_REPRESENTATION_CONTEXTS_REGISTERED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_REPRESENTATION_COPIED, to_state = IfcElementFederateProcessStatePort.IFC_REPRESENTATION_CONTEXTS_REGISTERED)
+
+      - name: ifc_representation_contexts_registered
+        label:
+          en: "IFC Representation Contexts Registered"
+          pt-br: "Contextos de Representação IFC Registrados"
+        description:
+          en: "The representation contexts the representation brought are listed in the IfcProject of the new IFC file."
+          pt-br: "Os contextos de representação que a representação trouxe estão listados no IfcProject do novo arquivo IFC."
+        transitions:
+          - target: ifc_property_sets_copied
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_PROPERTY_SETS_COPIED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_PROPERTY_SETS_COPIED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_REPRESENTATION_CONTEXTS_REGISTERED, to_state = IfcElementFederateProcessStatePort.IFC_PROPERTY_SETS_COPIED)
+
+      - name: ifc_property_sets_copied
+        label:
+          en: "IFC Property Sets Copied"
+          pt-br: "Property Sets IFC Copiados"
+        description:
+          en: "Each property set of the element was copied to an IFC file of its own, and the element points to it."
+          pt-br: "Cada property set do elemento foi copiado para um arquivo IFC próprio, e o elemento aponta para ele."
+        transitions:
+          - target: ifc_original_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_ORIGINAL_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_ORIGINAL_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_PROPERTY_SETS_COPIED, to_state = IfcElementFederateProcessStatePort.IFC_ORIGINAL_REFERENCED)
+
+      - name: ifc_original_referenced
+        label:
+          en: "IFC Original Referenced"
+          pt-br: "Original IFC Referenciado"
+        description:
+          en: "The copy of the element points to the original: its file, GlobalId, name, description and class."
+          pt-br: "A cópia do elemento aponta para o original: o arquivo, o GlobalId, o nome, a descrição e a classe."
+        transitions:
+          - target: ifc_aggregates_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_AGGREGATES_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_AGGREGATES_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_ORIGINAL_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_AGGREGATES_REFERENCED)
+
+      - name: ifc_aggregates_referenced
+        label:
+          en: "IFC Aggregates Referenced"
+          pt-br: "Agregações IFC Referenciadas"
+        description:
+          en: "The IfcRelAggregates relationships of the element were kept in its copy, with references to the elements they relate it to."
+          pt-br: "Os relacionamentos IfcRelAggregates do elemento foram mantidos na cópia, com referências aos elementos a que o relacionam."
+        transitions:
+          - target: ifc_nests_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_NESTS_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_NESTS_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_AGGREGATES_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_NESTS_REFERENCED)
+
+      - name: ifc_nests_referenced
+        label:
+          en: "IFC Nests Referenced"
+          pt-br: "Aninhamentos IFC Referenciados"
+        description:
+          en: "The IfcRelNests relationships of the element were kept in its copy, with references to the elements they relate it to."
+          pt-br: "Os relacionamentos IfcRelNests do elemento foram mantidos na cópia, com referências aos elementos a que o relacionam."
+        transitions:
+          - target: ifc_containment_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_CONTAINMENT_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_CONTAINMENT_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_NESTS_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_CONTAINMENT_REFERENCED)
+
+      - name: ifc_containment_referenced
+        label:
+          en: "IFC Containment Referenced"
+          pt-br: "Contenção IFC Referenciada"
+        description:
+          en: "The IfcRelContainedInSpatialStructure relationships of the element were kept in its copy, with references to the elements they relate it to."
+          pt-br: "Os relacionamentos IfcRelContainedInSpatialStructure do elemento foram mantidos na cópia, com referências aos elementos a que o relacionam."
+        transitions:
+          - target: ifc_spatial_references_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_SPATIAL_REFERENCES_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_SPATIAL_REFERENCES_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_CONTAINMENT_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_SPATIAL_REFERENCES_REFERENCED)
+
+      - name: ifc_spatial_references_referenced
+        label:
+          en: "IFC Spatial References Referenced"
+          pt-br: "Referências Espaciais IFC Referenciadas"
+        description:
+          en: "The IfcRelReferencedInSpatialStructure relationships of the element were kept in its copy, with references to the elements they relate it to."
+          pt-br: "Os relacionamentos IfcRelReferencedInSpatialStructure do elemento foram mantidos na cópia, com referências aos elementos a que o relacionam."
+        transitions:
+          - target: ifc_voids_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_VOIDS_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_VOIDS_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_SPATIAL_REFERENCES_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_VOIDS_REFERENCED)
+
+      - name: ifc_voids_referenced
+        label:
+          en: "IFC Voids Referenced"
+          pt-br: "Vazios IFC Referenciados"
+        description:
+          en: "The IfcRelVoidsElement relationships of the element were kept in its copy, with references to the elements they relate it to."
+          pt-br: "Os relacionamentos IfcRelVoidsElement do elemento foram mantidos na cópia, com referências aos elementos a que o relacionam."
+        transitions:
+          - target: ifc_fills_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_FILLS_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_FILLS_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_VOIDS_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_FILLS_REFERENCED)
+
+      - name: ifc_fills_referenced
+        label:
+          en: "IFC Fills Referenced"
+          pt-br: "Preenchimentos IFC Referenciados"
+        description:
+          en: "The IfcRelFillsElement relationships of the element were kept in its copy, with references to the elements they relate it to."
+          pt-br: "Os relacionamentos IfcRelFillsElement do elemento foram mantidos na cópia, com referências aos elementos a que o relacionam."
+        transitions:
+          - target: ifc_connections_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_CONNECTIONS_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_CONNECTIONS_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_FILLS_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_CONNECTIONS_REFERENCED)
+
+      - name: ifc_connections_referenced
+        label:
+          en: "IFC Connections Referenced"
+          pt-br: "Conexões IFC Referenciadas"
+        description:
+          en: "The IfcRelConnectsElements relationships of the element were kept in its copy, with references to the elements they relate it to."
+          pt-br: "Os relacionamentos IfcRelConnectsElements do elemento foram mantidos na cópia, com referências aos elementos a que o relacionam."
+        transitions:
+          - target: ifc_ports_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_PORTS_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_PORTS_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_CONNECTIONS_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_PORTS_REFERENCED)
+
+      - name: ifc_ports_referenced
+        label:
+          en: "IFC Ports Referenced"
+          pt-br: "Portas IFC Referenciadas"
+        description:
+          en: "The IfcRelConnectsPortToElement relationships of the element were kept in its copy, with references to the elements they relate it to."
+          pt-br: "Os relacionamentos IfcRelConnectsPortToElement do elemento foram mantidos na cópia, com referências aos elementos a que o relacionam."
+        transitions:
+          - target: ifc_coverings_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_COVERINGS_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_COVERINGS_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_PORTS_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_COVERINGS_REFERENCED)
+
+      - name: ifc_coverings_referenced
+        label:
+          en: "IFC Coverings Referenced"
+          pt-br: "Revestimentos IFC Referenciados"
+        description:
+          en: "The IfcRelCoversBldgElements relationships of the element were kept in its copy, with references to the elements they relate it to."
+          pt-br: "Os relacionamentos IfcRelCoversBldgElements do elemento foram mantidos na cópia, com referências aos elementos a que o relacionam."
+        transitions:
+          - target: ifc_space_boundaries_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_SPACE_BOUNDARIES_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_SPACE_BOUNDARIES_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_COVERINGS_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_SPACE_BOUNDARIES_REFERENCED)
+
+      - name: ifc_space_boundaries_referenced
+        label:
+          en: "IFC Space Boundaries Referenced"
+          pt-br: "Limites de Espaço IFC Referenciados"
+        description:
+          en: "The IfcRelSpaceBoundary relationships of the element were kept in its copy, with references to the elements they relate it to."
+          pt-br: "Os relacionamentos IfcRelSpaceBoundary do elemento foram mantidos na cópia, com referências aos elementos a que o relacionam."
+        transitions:
+          - target: ifc_material_associated
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_MATERIAL_ASSOCIATED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_MATERIAL_ASSOCIATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_SPACE_BOUNDARIES_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_MATERIAL_ASSOCIATED)
+
+      - name: ifc_material_associated
+        label:
+          en: "IFC Material Associated"
+          pt-br: "Material IFC Associado"
+        description:
+          en: "The IfcRelAssociatesMaterial relationships of the element were kept in its copy, each with a copy of what the element is associated to."
+          pt-br: "Os relacionamentos IfcRelAssociatesMaterial do elemento foram mantidas na cópia, cada uma com uma cópia daquilo a que o elemento está associado."
+        transitions:
+          - target: ifc_classification_associated
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_CLASSIFICATION_ASSOCIATED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_CLASSIFICATION_ASSOCIATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_MATERIAL_ASSOCIATED, to_state = IfcElementFederateProcessStatePort.IFC_CLASSIFICATION_ASSOCIATED)
+
+      - name: ifc_classification_associated
+        label:
+          en: "IFC Classification Associated"
+          pt-br: "Classificação IFC Associada"
+        description:
+          en: "The IfcRelAssociatesClassification relationships of the element were kept in its copy, each with a copy of what the element is associated to."
+          pt-br: "Os relacionamentos IfcRelAssociatesClassification do elemento foram mantidas na cópia, cada uma com uma cópia daquilo a que o elemento está associado."
+        transitions:
+          - target: ifc_document_associated
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_DOCUMENT_ASSOCIATED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_DOCUMENT_ASSOCIATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_CLASSIFICATION_ASSOCIATED, to_state = IfcElementFederateProcessStatePort.IFC_DOCUMENT_ASSOCIATED)
+
+      - name: ifc_document_associated
+        label:
+          en: "IFC Document Associated"
+          pt-br: "Documento IFC Associado"
+        description:
+          en: "The IfcRelAssociatesDocument relationships of the element were kept in its copy, each with a copy of what the element is associated to."
+          pt-br: "Os relacionamentos IfcRelAssociatesDocument do elemento foram mantidas na cópia, cada uma com uma cópia daquilo a que o elemento está associado."
+        transitions:
+          - target: ifc_library_associated
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_LIBRARY_ASSOCIATED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_LIBRARY_ASSOCIATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_DOCUMENT_ASSOCIATED, to_state = IfcElementFederateProcessStatePort.IFC_LIBRARY_ASSOCIATED)
+
+      - name: ifc_library_associated
+        label:
+          en: "IFC Library Associated"
+          pt-br: "Biblioteca IFC Associada"
+        description:
+          en: "The IfcRelAssociatesLibrary relationships of the element were kept in its copy, each with a copy of what the element is associated to."
+          pt-br: "Os relacionamentos IfcRelAssociatesLibrary do elemento foram mantidas na cópia, cada uma com uma cópia daquilo a que o elemento está associado."
+        transitions:
+          - target: ifc_constraint_associated
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_CONSTRAINT_ASSOCIATED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_CONSTRAINT_ASSOCIATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_LIBRARY_ASSOCIATED, to_state = IfcElementFederateProcessStatePort.IFC_CONSTRAINT_ASSOCIATED)
+
+      - name: ifc_constraint_associated
+        label:
+          en: "IFC Constraint Associated"
+          pt-br: "Restrição IFC Associada"
+        description:
+          en: "The IfcRelAssociatesConstraint relationships of the element were kept in its copy, each with a copy of what the element is associated to."
+          pt-br: "Os relacionamentos IfcRelAssociatesConstraint do elemento foram mantidas na cópia, cada uma com uma cópia daquilo a que o elemento está associado."
+        transitions:
+          - target: ifc_approval_associated
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_APPROVAL_ASSOCIATED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_APPROVAL_ASSOCIATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_CONSTRAINT_ASSOCIATED, to_state = IfcElementFederateProcessStatePort.IFC_APPROVAL_ASSOCIATED)
+
+      - name: ifc_approval_associated
+        label:
+          en: "IFC Approval Associated"
+          pt-br: "Aprovação IFC Associada"
+        description:
+          en: "The IfcRelAssociatesApproval relationships of the element were kept in its copy, each with a copy of what the element is associated to."
+          pt-br: "Os relacionamentos IfcRelAssociatesApproval do elemento foram mantidas na cópia, cada uma com uma cópia daquilo a que o elemento está associado."
+        transitions:
+          - target: ifc_declarations_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_DECLARATIONS_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_DECLARATIONS_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_APPROVAL_ASSOCIATED, to_state = IfcElementFederateProcessStatePort.IFC_DECLARATIONS_REFERENCED)
+
+      - name: ifc_declarations_referenced
+        label:
+          en: "IFC Declarations Referenced"
+          pt-br: "Declarações IFC Referenciadas"
+        description:
+          en: "The IfcRelDeclares relationships of the element were kept in its copy, with references to the elements they relate it to."
+          pt-br: "Os relacionamentos IfcRelDeclares do elemento foram mantidos na cópia, com referências aos elementos a que o relacionam."
+        transitions:
+          - target: ifc_structural_members_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_STRUCTURAL_MEMBERS_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_STRUCTURAL_MEMBERS_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_DECLARATIONS_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_STRUCTURAL_MEMBERS_REFERENCED)
+
+      - name: ifc_structural_members_referenced
+        label:
+          en: "IFC Structural Members Referenced"
+          pt-br: "Membros Estruturais IFC Referenciados"
+        description:
+          en: "The IfcRelAssignsToProduct relationships that assign the element to structural members were kept in its copy, with references to the elements they relate it to."
+          pt-br: "Os relacionamentos IfcRelAssignsToProduct que atribuem o elemento a membros estruturais foram mantidos na cópia, com referências aos elementos a que o relacionam."
+        transitions:
+          - target: ifc_flow_controls_referenced
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_FLOW_CONTROLS_REFERENCED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_FLOW_CONTROLS_REFERENCED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_STRUCTURAL_MEMBERS_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_FLOW_CONTROLS_REFERENCED)
+
+      - name: ifc_flow_controls_referenced
+        label:
+          en: "IFC Flow Controls Referenced"
+          pt-br: "Controles de Fluxo IFC Referenciados"
+        description:
+          en: "The IfcRelFlowControlElements relationships of the element were kept in its copy, with references to the elements they relate it to."
+          pt-br: "Os relacionamentos IfcRelFlowControlElements do elemento foram mantidos na cópia, com referências aos elementos a que o relacionam."
+        transitions:
+          - target: ifc_storeys_normalized
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_STOREYS_NORMALIZED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_STOREYS_NORMALIZED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_FLOW_CONTROLS_REFERENCED, to_state = IfcElementFederateProcessStatePort.IFC_STOREYS_NORMALIZED)
+
+      - name: ifc_storeys_normalized
+        label:
+          en: "IFC Storeys Normalized"
+          pt-br: "Pavimentos IFC Normalizados"
+        description:
+          en: "The storeys the new IFC file points to were made the ones of the federation: the one it has, a coincident one, or the one imported from the original."
+          pt-br: "Os pavimentos para os quais o novo arquivo IFC aponta passaram a ser os da federação: o que ela já tem, um coincidente, ou o importado do original."
+        transitions:
+          - target: ifc_element_indexed
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_ELEMENT_INDEXED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_ELEMENT_INDEXED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_STOREYS_NORMALIZED, to_state = IfcElementFederateProcessStatePort.IFC_ELEMENT_INDEXED)
+
+      - name: ifc_element_indexed
+        label:
+          en: "IFC Element Indexed"
+          pt-br: "Elemento IFC Indexado"
+        description:
+          en: "The element was indexed in the triples of the project, with where it is in the spatial hierarchy."
+          pt-br: "O elemento foi indexado nas triplas do projeto, com o lugar dele na hierarquia espacial."
+        transitions:
+          - target: ifc_validated
+            guard: handler.can_transit_to(to_state = IfcElementFederateProcessStatePort.IFC_VALIDATED)
+            action: handler.perform_state_transition(to_state = IfcElementFederateProcessStatePort.IFC_VALIDATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcElementFederateProcessStatePort.IFC_ELEMENT_INDEXED, to_state = IfcElementFederateProcessStatePort.IFC_VALIDATED)
+
+      # ifc_validated is, and always has to be, the last state: every state that is added goes before it.
+      - name: ifc_validated
+        label:
+          en: "IFC Validated"
+          pt-br: "IFC Validado"
+        description:
+          en: "The new IFC file was validated against its schema and the EXPRESS rules of it, and has no issue."
+          pt-br: "O novo arquivo IFC foi validado contra o seu schema e as regras EXPRESS dele, e não tem nenhum problema."
+        type: final

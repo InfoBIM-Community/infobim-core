@@ -1,3 +1,4 @@
+import logging
 from typing import Any, ClassVar, List, Optional, Tuple
 
 from ezdxf import bbox
@@ -28,20 +29,29 @@ class DxfSheetIndex:
     def of(cls, document: Drawing) -> List[SheetEntity]:
         cache: bbox.Cache = bbox.Cache()
         entities: List[SheetEntity] = []
-        entity: DXFGraphic
-        for entity in document.modelspace():
-            measured: Optional[SheetEntity] = cls._measured(entity, cache, None)
-            if measured is None:
-                continue
-            entities.append(measured)
-            if entity.dxftype() == "INSERT":
-                attribute: DXFGraphic
-                for attribute in entity.attribs:
-                    read: Optional[SheetEntity] = cls._measured(
-                        attribute, cache, measured.handle
-                    )
-                    if read is not None:
-                        entities.append(read)
+        # Where no font is installed (the browser) ezdxf measures a text with a monospaced font and warns of it on the error
+        # output once for each text, and a command that writes there is taken as failed. The estimate is the one the discovery
+        # wants of a text, so only the warnings of the measuring are left out; any error is still raised.
+        library: logging.Logger = logging.getLogger("ezdxf")
+        level: int = library.level
+        library.setLevel(logging.ERROR)
+        try:
+            entity: DXFGraphic
+            for entity in document.modelspace():
+                measured: Optional[SheetEntity] = cls._measured(entity, cache, None)
+                if measured is None:
+                    continue
+                entities.append(measured)
+                if entity.dxftype() == "INSERT":
+                    attribute: DXFGraphic
+                    for attribute in entity.attribs:
+                        read: Optional[SheetEntity] = cls._measured(
+                            attribute, cache, measured.handle
+                        )
+                        if read is not None:
+                            entities.append(read)
+        finally:
+            library.setLevel(level)
         return entities
 
     @classmethod

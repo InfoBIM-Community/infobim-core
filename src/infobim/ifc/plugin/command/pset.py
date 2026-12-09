@@ -15,7 +15,8 @@ class IfcPsetCommand(CliCommandPort):
     """
     List the property sets of one IFC element of a project, by its GlobalId.
 
-    The models the project's RO-Crate declares are searched for the element,
+    The models the project's RO-Crate declares, and then the file of the
+    federation that holds the element, are searched for it,
     and the answer lists its property sets and quantity sets, each with its
     properties, and says the schema of the model. ``--pset`` alone lists them
     all; ``--pset <name>`` lists only the set of that name. The sets are not part of ``infobim ifc --inspect``: an
@@ -53,7 +54,8 @@ class IfcPsetCommand(CliCommandPort):
                 "description": (
                     "The IFC model that holds the element, by its path or "
                     "relative to the project. When omitted, every IFC model "
-                    "the project declares is searched."
+                    "the project declares is searched, and then the file of "
+                    "the federation that holds the element."
                 ),
                 "type": "Path",
             },
@@ -111,10 +113,10 @@ class IfcPsetCommand(CliCommandPort):
 
     def run(self) -> CommandResponse:
         """
-        Find the element in the models of the project and list its property sets.
+        Find the element in the models or the federation of the project and list its property sets.
 
         Raises:
-            LookupError: the project's RO-Crate cannot be read, or no model holds an IfcElement with the GlobalId.
+            LookupError: the project's RO-Crate cannot be read, or no model holds an IfcProduct with the GlobalId.
         """
         context: Any = self._request.context
         project_path: Path = Path(str(context.get_parameter_value(self.PROJECT_PATH_KEY))).expanduser().resolve()
@@ -123,7 +125,7 @@ class IfcPsetCommand(CliCommandPort):
         model_path: Optional[Path] = Path(requested) if isinstance(requested, str) and requested.strip() else None
         located: Optional[Tuple[Path, Any, Any]] = IfcElementEntity.locate(project_path, guid, model_path)
         if located is None:
-            where: str = f"the model {model_path}" if model_path else "the models of the project"
+            where: str = f"the model {model_path}" if model_path else "the models or the federation of the project"
             raise LookupError(f"No entity has the GlobalId {guid} in {where}.")
 
         path, model, element = located

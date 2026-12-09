@@ -18,6 +18,7 @@ class ProjectRefreshProcessState(ProjectRefreshProcessStatePort):
     UNDEFINED = "__undefined__"
     PROJECT_DATASET_REFRESHED = "__project_dataset_refreshed__"
     IFC_PROJECT_REFRESHED = "__ifc_project_refreshed__"
+    DAYS_CATALOGED = "__days_cataloged__"
     PROJECT_READY_TO_RENDER = "__project_ready_to_render__"
 
     def __init__(self, _: str) -> None:

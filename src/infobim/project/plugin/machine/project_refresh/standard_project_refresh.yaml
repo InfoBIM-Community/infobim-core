@@ -54,11 +54,25 @@ statechart:
           en: "The IfcProject declaration and its schema-specific ifcOWL type are re-derived from the IFC files that currently live in the refreshed container."
           pt-br: "A declaração de IfcProject e seu tipo ifcOWL específico de schema são re-derivados a partir dos arquivos IFC que atualmente vivem no container refrescado."
         transitions:
+          - target: days_cataloged
+            guard: handler.can_transit_to(to_state = ProjectRefreshProcessStatePort.DAYS_CATALOGED)
+            action: handler.perform_state_transition(to_state = ProjectRefreshProcessStatePort.DAYS_CATALOGED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ProjectRefreshProcessStatePort.IFC_PROJECT_REFRESHED, to_state = ProjectRefreshProcessStatePort.DAYS_CATALOGED)
+
+      - name: days_cataloged
+        label:
+          en: "Days Cataloged"
+          pt-br: "Dias Catalogados"
+        description:
+          en: "Each date of the timestamps the RO-Crate records for the files of the project has its day, and each file is a related document of the day of its date."
+          pt-br: "Cada data dos timestamps que o RO-Crate registra para os arquivos do projeto tem o seu dia, e cada arquivo é documento relacionado do dia de sua data."
+        transitions:
           - target: project_ready_to_render
             guard: handler.can_transit_to(to_state = ProjectRefreshProcessStatePort.PROJECT_READY_TO_RENDER)
             action: handler.perform_state_transition(to_state = ProjectRefreshProcessStatePort.PROJECT_READY_TO_RENDER)
             contract:
-              - after: handler.validate_state_transition(from_state = ProjectRefreshProcessStatePort.IFC_PROJECT_REFRESHED, to_state = ProjectRefreshProcessStatePort.PROJECT_READY_TO_RENDER)
+              - after: handler.validate_state_transition(from_state = ProjectRefreshProcessStatePort.DAYS_CATALOGED, to_state = ProjectRefreshProcessStatePort.PROJECT_READY_TO_RENDER)
 
       - name: project_ready_to_render
         label:

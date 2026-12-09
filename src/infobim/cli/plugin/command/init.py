@@ -36,7 +36,8 @@ class CliInitCommand(InfoBIMBaseCommand):
                     "Initialize the current working directory as an OntoBDC "
                     "project, then put in it what InfoBIM adds: on Windows, "
                     "the InfoBIM-Serve.lnk shortcut that starts infobim "
-                    "serve from the project folder."
+                    "serve from the project folder, and install the npm "
+                    "packages that convert DWG sheets into DXF."
                 ),
             },
         ],

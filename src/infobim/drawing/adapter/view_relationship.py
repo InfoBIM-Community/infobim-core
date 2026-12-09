@@ -29,9 +29,9 @@ class DrawingViewRelationshipGraphs:
 
 class DrawingViewRelationshipModel:
     """
-    Model a sheet and the views extracted from it.
+    Model a sheet and its views.
 
-    The sheet and every extracted view are ICDD internal documents, each
+    The sheet and every view are ICDD internal documents, each
     with a link element; a directed binary link goes from the sheet's link
     element to each view's. The sheet is also a STEP presentation area and
     each view a presentation view, related by a representation
@@ -59,9 +59,7 @@ class DrawingViewRelationshipModel:
         for view in views:
             view_document: URIRef = iris.view_document(view)
             view_element: URIRef = iris.view_link_element(view)
-            IcddDocuments.internal_document(
-                linkset, view_document, Path(cls._path_of(view)).name
-            )
+            IcddDocuments.internal_document(linkset, view_document, view.title)
             IcddLinkset.link_element(linkset, view_element, view_document)
             IcddLinkset.directed_binary_link(
                 linkset, iris.sheet_to_view_link(view), sheet_element, view_element
@@ -69,7 +67,10 @@ class DrawingViewRelationshipModel:
 
             presentation_view: URIRef = iris.presentation_view(view)
             OntoStepPresentation.presentation_view(
-                presentation, presentation_view, view.title
+                presentation,
+                presentation_view,
+                view,
+                iris.presentation_view_geometry(view),
             )
             OntoStepPresentation.representation_relationship(
                 presentation,
@@ -85,13 +86,9 @@ class DrawingViewRelationshipModel:
         graph.bind("ct", DrawingViewNamespaces.CT)
         graph.bind("ls", DrawingViewNamespaces.LS)
         graph.bind("step", DrawingViewNamespaces.STEP)
+        graph.bind("omg", DrawingViewNamespaces.OMG)
+        graph.bind("geo", DrawingViewNamespaces.GEO)
         return graph
-
-    @staticmethod
-    def _path_of(view: DrawingView) -> str:
-        if view.path is None:
-            raise ValueError(f"The view {view.title!r} was not extracted into a file.")
-        return view.path
 
 
 class DrawingViewRelationshipRepository:
@@ -100,8 +97,7 @@ class DrawingViewRelationshipRepository:
 
     The linkset goes to ``payload/linkset`` and the presentation triples to
     ``payload/triple`` of the reserved InfoBIM dataset, each in a file
-    named after the identifier of the drawing the views were extracted
-    from, the same one that names their DXF directory. Writing again for
+    named after the identifier of the drawing the views belong to. Writing again for
     the same drawing replaces its files.
     """
 

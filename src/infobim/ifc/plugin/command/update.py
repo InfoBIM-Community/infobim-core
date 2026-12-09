@@ -51,7 +51,8 @@ class IfcUpdateCommand(CliCommandPort):
                 "description": (
                     "The IFC model that holds the element, by its path or "
                     "relative to the project. When omitted, every IFC model "
-                    "the project declares is searched."
+                    "the project declares is searched, and then the file of "
+                    "the federation that holds the element."
                 ),
                 "type": "Path",
             },
@@ -119,7 +120,7 @@ class IfcUpdateCommand(CliCommandPort):
         Change the element in the model and write the model back.
 
         Raises:
-            LookupError: no model holds an IfcElement with the GlobalId.
+            LookupError: no model holds an IfcProduct with the GlobalId.
             ValueError: a field cannot be changed, or takes a structure.
         """
         context: Any = self._request.context
@@ -133,7 +134,7 @@ class IfcUpdateCommand(CliCommandPort):
 
         changed: Optional[List[str]] = IfcElementEntity.update(project_path, guid, changes, model_path)
         if changed is None:
-            where: str = f"the model {model_path}" if model_path else "the models of the project"
+            where: str = f"the model {model_path}" if model_path else "the models or the federation of the project"
             raise LookupError(f"No entity has the GlobalId {guid} in {where}.")
 
         return CommandResponse(

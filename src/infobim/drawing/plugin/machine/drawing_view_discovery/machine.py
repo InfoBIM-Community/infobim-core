@@ -70,15 +70,14 @@ class DrawingViewDiscoveryStateEvaluatorAdapter(DrawingViewDiscoveryStateEvaluat
             "org.infobim.drawing.plugin.capability.transformation.target."
             "drawing_views_classified",
         ),
-        DrawingViewDiscoveryState.DRAWING_VIEWS_EXTRACTED: (
-            "org.infobim.drawing.plugin.capability.transformation.target."
-            "drawing_views_extracted",
-        ),
         DrawingViewDiscoveryState.DRAWING_VIEW_RELATIONSHIPS_MODELED: (
             "org.infobim.drawing.plugin.capability.transformation.target."
             "drawing_view_relationships_modeled",
         ),
     }
+    UNDEFINED_STATE: ClassVar[DrawingViewDiscoveryProcessStatePort] = (
+        DrawingViewDiscoveryState.UNDEFINED
+    )
     ONTOBDC_CAPABILITY_PREFIX: ClassVar[str] = "org.ontobdc."
     INFOBIM_2D_CAPABILITY_PREFIX: ClassVar[str] = "org.infobim._2d."
     INFOBIM_CAPABILITY_PREFIX: ClassVar[str] = "org.infobim."
@@ -95,7 +94,7 @@ class DrawingViewDiscoveryStateEvaluatorAdapter(DrawingViewDiscoveryStateEvaluat
         self,
         context: CliContextPort,
     ) -> DrawingViewDiscoveryProcessStatePort:
-        return DrawingViewDiscoveryState.UNDEFINED
+        return self.UNDEFINED_STATE
 
     @classmethod
     def state_sequence(cls) -> List[str]:
@@ -158,10 +157,13 @@ class DrawingViewDiscoveryStateTransitionHandler(
     Drive the Drawing View discovery statechart.
 
     Every state runs, from loading the sheet to modelling, and validating
-    with SHACL, how the sheet relates to the views extracted from it.
+    with SHACL, how the sheet relates to its views.
     """
 
     STATE_CONTEXT_NAME: ClassVar[str] = "DrawingViewDiscoveryProcessStatePort"
+    STATE_TYPE: ClassVar[Type[DrawingViewDiscoveryProcessStatePort]] = (
+        DrawingViewDiscoveryState
+    )
     EVALUATOR_TYPE: ClassVar[Type[DrawingViewDiscoveryStateEvaluatorAdapter]] = (
         DrawingViewDiscoveryStateEvaluatorAdapter
     )
@@ -242,7 +244,7 @@ class DrawingViewDiscoveryStateTransitionHandler(
         Run the discovery to its final state and return what it settled.
         """
         worker: StateWorkerAdapter = StateWorkerAdapter(
-            state_adapter=DrawingViewDiscoveryState,
+            state_adapter=self.STATE_TYPE,
             state_context_name=self.STATE_CONTEXT_NAME,
             handler=self,
             logger=self._logger,
@@ -264,10 +266,42 @@ class DrawingViewDiscoveryStateTransitionHandler(
             DrawingViewContextKeys.VIEWS: self._context.get_parameter_value(
                 DrawingViewContextKeys.VIEWS
             ),
-            DrawingViewContextKeys.VIEWS_DIRECTORY: self._context.get_parameter_value(
-                DrawingViewContextKeys.VIEWS_DIRECTORY
-            ),
             DrawingViewContextKeys.RELATIONSHIPS: self._context.get_parameter_value(
                 DrawingViewContextKeys.RELATIONSHIPS
             ),
         }
+
+
+class ConvertedDrawingViewDiscoveryStateEvaluatorAdapter(
+    DrawingViewDiscoveryStateEvaluatorAdapter
+):
+    """
+    The evaluator for a DWG that was converted before the command ran.
+
+    The first state does not resolve a DXF path from the sheet, which is
+    what converts a DWG: it saves the DXF it received. Every other state is
+    the one of the standard discovery.
+    """
+
+    STATE_TO_CAPABILITY_IDS: ClassVar[
+        Dict[DrawingViewDiscoveryProcessStatePort, Tuple[str, ...]]
+    ] = {
+        state: tuple(
+            "org.infobim.drawing.plugin.capability.transformation.converted_dxf_saved"
+            if capability_id
+            == "org.infobim._2d.plugin.capability.transformation.dxf_path_resolved"
+            else capability_id
+            for capability_id in capability_ids
+        )
+        for state, capability_ids in (
+            DrawingViewDiscoveryStateEvaluatorAdapter.STATE_TO_CAPABILITY_IDS.items()
+        )
+    }
+
+
+class ConvertedDrawingViewDiscoveryStateTransitionHandler(
+    DrawingViewDiscoveryStateTransitionHandler
+):
+    EVALUATOR_TYPE: ClassVar[Type[DrawingViewDiscoveryStateEvaluatorAdapter]] = (
+        ConvertedDrawingViewDiscoveryStateEvaluatorAdapter
+    )

@@ -5,6 +5,7 @@ from ontobdc.container.adapter.entity_facade import EntityFacadeLocator
 from ontobdc.container.adapter.entity_rules import EntityFieldRules
 
 from infobim.ifc.adapter.element_attributes import IfcElementAttributes
+from infobim.ifc.adapter.element_index import IfcElementIndex
 from infobim.ifc.adapter.element_triples import IfcElementTriples
 from infobim.project.domain.model.contract import ProjectContract
 
@@ -87,11 +88,15 @@ class IfcElementEntity:
     def locate(cls, project_path: Path, guid: str, model_path: Optional[Path] = None) -> Optional[Tuple[Path, Any, Any]]:
         """
         The model that holds the entity with the GlobalId, and the entity, or None when no model holds one.
-        The model is the one named, or else each of the models the project's RO-Crate declares.
+        The model is the one named, or else each of the models the project's RO-Crate declares and, after
+        them, the file of the federation that the index of its elements says holds the element: the annotation
+        of a federated layout of a drawing is in that file and in no model of the project. The entity is an
+        IfcProduct, which is what a model places and draws: a wall, a space, a storey or an annotation.
 
         Raises:
-            FileNotFoundError: the named model is not a file.
-            LookupError: the project's RO-Crate cannot be read, or the GlobalId is the one of an entity that is not an IfcElement.
+            FileNotFoundError: the named model, or the file the index says holds the element, is not a file.
+            LookupError: the project's RO-Crate cannot be read, or the GlobalId is the one of an entity that is not an IfcProduct.
+            ValueError: an element of the index of the federation has a drawing and no layout, or a layout and no drawing.
             RuntimeError: ifcopenshell, which reading an IFC model needs, is not installed.
             ImportError: ifcopenshell is installed but cannot be imported; the error is the one the import raised.
         """
@@ -108,17 +113,38 @@ class IfcElementEntity:
         if models is None:
             raise LookupError("The project's RO-Crate could not be read.")
 
-        for path in sorted(models):
+        candidates: List[Path] = sorted(models)
+        if model_path is None:
+            candidates.extend(cls._federated(project_path, guid))
+
+        for path in candidates:
             model: Any = ifcopenshell.open(str(path))
             try:
                 entity: Any = model.by_guid(guid)
             except RuntimeError:
                 continue
-            if not entity.is_a("IfcElement"):
-                raise LookupError(f"The entity {guid} of the model {path.name} is an {entity.is_a()}, not an IfcElement.")
+            if not entity.is_a("IfcProduct"):
+                raise LookupError(f"The entity {guid} of the model {path.name} is an {entity.is_a()}, not an IfcProduct.")
             return path, model, entity
 
         return None
+
+    @staticmethod
+    def _federated(project_path: Path, guid: str) -> List[Path]:
+        """
+        The file of the federation that holds the element with the GlobalId, by the index of the elements of the
+        federation: no file when the index has no such element, and one when it has.
+
+        Raises:
+            FileNotFoundError: the index says a file that is not in the project.
+            ValueError: an element of the index has a drawing and no layout, or a layout and no drawing.
+        """
+        files: List[Path] = [project_path / entry["file"] for entry in IfcElementIndex.read(project_path) if entry["guid"] == guid]
+        for file in files:
+            if not file.is_file():
+                raise FileNotFoundError(f"The file {file} of {guid} is in the index and is not in the project.")
+
+        return [file.resolve() for file in files]
 
     @classmethod
     def find(cls, project_path: Path, guid: str, model_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
@@ -186,12 +212,21 @@ class IfcElementEntity:
             for name, text in attributes.items():
                 setattr(entity, cls.FIELDS[name], text or None)
             model.write(str(path))
+            if "name" in attributes:
+                cls._reindex_name(project_path, entity.GlobalId, attributes["name"])
         kept_changes: Dict[str, List[str]] = {name: IfcElementTriples.split(text) for name, text in changed.items() if name in IfcElementTriples.FIELDS}
         if kept_changes:
             namespace: str = cls.element_iri(model)[: -len(cls.TYPE)]
             triples.write(namespace, entity.is_a(), entity.GlobalId, kept_changes)
 
         return sorted([*changed, *changed_attributes])
+
+    @staticmethod
+    def _reindex_name(project_path: Path, guid: str, name: str) -> None:
+        """Say the new name of the element in the index of the federation, when the federation has the element: the index lists names."""
+        for entry in IfcElementIndex.read(project_path):
+            if entry["guid"] == guid:
+                IfcElementIndex.add(project_path, {**entry, "name": name or None})
 
     @staticmethod
     def declared(project_path: Path) -> str:
@@ -210,7 +245,7 @@ class IfcElementEntity:
     @classmethod
     def absent(cls, project_path: Path, guid: str, error: Exception) -> LookupError:
         """The error of an entity no dataset keeps and no IFC model holds: the one of the datasets, and where the models were looked for."""
-        return LookupError(f"{error} No IFC element has the GlobalId {guid} either: {cls.declared(project_path)}.")
+        return LookupError(f"{error} No IFC element has the GlobalId {guid} either: {cls.declared(project_path)}, and the federation of the project has no element with it.")
 
     @staticmethod
     def _model(project_path: Path, requested: Path) -> Path:

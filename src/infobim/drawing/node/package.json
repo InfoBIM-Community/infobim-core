@@ -1,0 +1,9 @@
+{
+  "name": "infobim-drawing-node",
+  "private": true,
+  "type": "module",
+  "description": "Node side of InfoBIM's drawing support: converts DWG sheets to DXF.",
+  "dependencies": {
+    "dwgdxf": "2.1.0"
+  }
+}

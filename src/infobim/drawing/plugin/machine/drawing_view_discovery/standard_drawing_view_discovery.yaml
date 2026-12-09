@@ -1,6 +1,6 @@
 statechart:
   name: StandardDrawingViewDiscovery
-  description: "Statechart for discovering the Drawing Views of a sheet, extracting each one into a DXF of its own."
+  description: "Statechart for discovering the Drawing Views of a sheet."
 
   root state:
     name: standard_drawing_view_discovery
@@ -99,25 +99,11 @@ statechart:
           en: "Each delimited candidate settled into a classified Drawing View."
           pt-br: "Cada candidato delimitado virou uma vista classificada."
         transitions:
-          - target: drawing_views_extracted
-            guard: handler.can_transit_to(to_state = DrawingViewDiscoveryProcessStatePort.DRAWING_VIEWS_EXTRACTED)
-            action: handler.perform_state_transition(to_state = DrawingViewDiscoveryProcessStatePort.DRAWING_VIEWS_EXTRACTED)
-            contract:
-              - after: handler.validate_state_transition(from_state = DrawingViewDiscoveryProcessStatePort.DRAWING_VIEWS_CLASSIFIED, to_state = DrawingViewDiscoveryProcessStatePort.DRAWING_VIEWS_EXTRACTED)
-
-      - name: drawing_views_extracted
-        label:
-          en: "Drawing Views Extracted"
-          pt-br: "Vistas Extraidas"
-        description:
-          en: "Each Drawing View was written into a DXF of its own inside the project."
-          pt-br: "Cada vista foi gravada em um DXF proprio dentro do projeto."
-        transitions:
           - target: drawing_view_relationships_modeled
             guard: handler.can_transit_to(to_state = DrawingViewDiscoveryProcessStatePort.DRAWING_VIEW_RELATIONSHIPS_MODELED)
             action: handler.perform_state_transition(to_state = DrawingViewDiscoveryProcessStatePort.DRAWING_VIEW_RELATIONSHIPS_MODELED)
             contract:
-              - after: handler.validate_state_transition(from_state = DrawingViewDiscoveryProcessStatePort.DRAWING_VIEWS_EXTRACTED, to_state = DrawingViewDiscoveryProcessStatePort.DRAWING_VIEW_RELATIONSHIPS_MODELED)
+              - after: handler.validate_state_transition(from_state = DrawingViewDiscoveryProcessStatePort.DRAWING_VIEWS_CLASSIFIED, to_state = DrawingViewDiscoveryProcessStatePort.DRAWING_VIEW_RELATIONSHIPS_MODELED)
 
       - name: drawing_view_relationships_modeled
         label:

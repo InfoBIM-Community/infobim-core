@@ -27,7 +27,7 @@ from infobim.drawing.adapter.transformation_payload import TransformationPayload
 
 class DrawingViewRelationshipsModeledCapability(TransformationCapability):
     """
-    Model how a sheet relates to the views extracted from it, and validate it.
+    Model how a sheet relates to its views, and validate it.
 
     The sheet and its view DXFs are declared as ICDD documents linked from
     the sheet to each view, and as an OntoSTEP presentation area with its
@@ -44,7 +44,7 @@ class DrawingViewRelationshipsModeledCapability(TransformationCapability):
         version="0.1.0",
         name="Drawing View Relationships Modeled",
         description=(
-            "Model the sheet and its extracted views as ICDD documents and "
+            "Model the sheet and its views as ICDD documents and "
             "links and as OntoSTEP presentation entities, persist them in "
             "the project's dataset and validate them with SHACL."
         ),
@@ -100,13 +100,12 @@ class DrawingViewRelationshipsModeledCapability(TransformationCapability):
             DrawingViewIris(
                 self._project_global_id(project),
                 TransformationPayloadPath.identifier_for(sheet),
+                views,
             ),
         )
         repository: DrawingViewRelationshipRepository = DrawingViewRelationshipRepository(
             project,
-            TransformationPayloadPath.identifier_for(
-                self._path(context, DrawingViewContextKeys.DRAWING_PATH)
-            ),
+            TransformationPayloadPath.identifier_for(sheet),
         )
         repository.write(graphs)
         persisted: Graph = repository.read()

@@ -1,0 +1,149 @@
+statechart:
+  name: StandardInfoBIMIfcModelHealth
+  label:
+    en: "InfoBIM IFC Model Health"
+    pt-br: "Saúde de Modelo IFC do InfoBIM"
+  description:
+    en: "Statechart for checking the health of an IFC model of an InfoBIM project."
+    pt-br: "Statechart para verificar a saúde de um modelo IFC de um projeto do InfoBIM."
+
+  root state:
+    name: standard_ifc_model_health
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the IFC model is looked for."
+          pt-br: "Estado inicial antes de o modelo IFC ser procurado."
+        transitions:
+          - target: ifc_model_found
+            guard: handler.can_transit_to(to_state = IfcModelHealthProcessStatePort.IFC_MODEL_FOUND)
+            action: handler.perform_state_transition(to_state = IfcModelHealthProcessStatePort.IFC_MODEL_FOUND)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcModelHealthProcessStatePort.UNDEFINED, to_state = IfcModelHealthProcessStatePort.IFC_MODEL_FOUND)
+
+      - name: ifc_model_found
+        label:
+          en: "IFC Model Found"
+          pt-br: "Modelo IFC Encontrado"
+        description:
+          en: "The IFC model is a file of the project."
+          pt-br: "O modelo IFC é um arquivo do projeto."
+        transitions:
+          - target: ifc_model_declaration_checked
+            guard: handler.can_transit_to(to_state = IfcModelHealthProcessStatePort.IFC_MODEL_DECLARATION_CHECKED)
+            action: handler.perform_state_transition(to_state = IfcModelHealthProcessStatePort.IFC_MODEL_DECLARATION_CHECKED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcModelHealthProcessStatePort.IFC_MODEL_FOUND, to_state = IfcModelHealthProcessStatePort.IFC_MODEL_DECLARATION_CHECKED)
+
+      - name: ifc_model_declaration_checked
+        label:
+          en: "Model declared, writable and readable Checked"
+          pt-br: "Modelo declarado, gravável e legível Verificado"
+        description:
+          en: "The verification «Model declared, writable and readable» was run on the model, and what it found was kept."
+          pt-br: "A verificação «Modelo declarado, gravável e legível» foi executada no modelo, e o que ela achou foi guardado."
+        transitions:
+          - target: ifc_project_sync_checked
+            guard: handler.can_transit_to(to_state = IfcModelHealthProcessStatePort.IFC_PROJECT_SYNC_CHECKED)
+            action: handler.perform_state_transition(to_state = IfcModelHealthProcessStatePort.IFC_PROJECT_SYNC_CHECKED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcModelHealthProcessStatePort.IFC_MODEL_DECLARATION_CHECKED, to_state = IfcModelHealthProcessStatePort.IFC_PROJECT_SYNC_CHECKED)
+
+      - name: ifc_project_sync_checked
+        label:
+          en: "IfcProject in sync with the project Checked"
+          pt-br: "IfcProject em sincronia com o projeto Verificado"
+        description:
+          en: "The verification «IfcProject in sync with the project» was run on the model, and what it found was kept."
+          pt-br: "A verificação «IfcProject em sincronia com o projeto» foi executada no modelo, e o que ela achou foi guardado."
+        transitions:
+          - target: units_checked
+            guard: handler.can_transit_to(to_state = IfcModelHealthProcessStatePort.UNITS_CHECKED)
+            action: handler.perform_state_transition(to_state = IfcModelHealthProcessStatePort.UNITS_CHECKED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcModelHealthProcessStatePort.IFC_PROJECT_SYNC_CHECKED, to_state = IfcModelHealthProcessStatePort.UNITS_CHECKED)
+
+      - name: units_checked
+        label:
+          en: "Units Checked"
+          pt-br: "Unidades Verificado"
+        description:
+          en: "The verification «Units» was run on the model, and what it found was kept."
+          pt-br: "A verificação «Unidades» foi executada no modelo, e o que ela achou foi guardado."
+        transitions:
+          - target: geometric_representation_context_checked
+            guard: handler.can_transit_to(to_state = IfcModelHealthProcessStatePort.GEOMETRIC_REPRESENTATION_CONTEXT_CHECKED)
+            action: handler.perform_state_transition(to_state = IfcModelHealthProcessStatePort.GEOMETRIC_REPRESENTATION_CONTEXT_CHECKED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcModelHealthProcessStatePort.UNITS_CHECKED, to_state = IfcModelHealthProcessStatePort.GEOMETRIC_REPRESENTATION_CONTEXT_CHECKED)
+
+      - name: geometric_representation_context_checked
+        label:
+          en: "Geometric representation context Checked"
+          pt-br: "Contexto de representação geométrica Verificado"
+        description:
+          en: "The verification «Geometric representation context» was run on the model, and what it found was kept."
+          pt-br: "A verificação «Contexto de representação geométrica» foi executada no modelo, e o que ela achou foi guardado."
+        transitions:
+          - target: shape_representation_context_checked
+            guard: handler.can_transit_to(to_state = IfcModelHealthProcessStatePort.SHAPE_REPRESENTATION_CONTEXT_CHECKED)
+            action: handler.perform_state_transition(to_state = IfcModelHealthProcessStatePort.SHAPE_REPRESENTATION_CONTEXT_CHECKED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcModelHealthProcessStatePort.GEOMETRIC_REPRESENTATION_CONTEXT_CHECKED, to_state = IfcModelHealthProcessStatePort.SHAPE_REPRESENTATION_CONTEXT_CHECKED)
+
+      - name: shape_representation_context_checked
+        label:
+          en: "Shape representation contexts Checked"
+          pt-br: "Contextos de representação de forma Verificado"
+        description:
+          en: "The verification «Shape representation contexts» was run on the model, and what it found was kept."
+          pt-br: "A verificação «Contextos de representação de forma» foi executada no modelo, e o que ela achou foi guardado."
+        transitions:
+          - target: spatial_structure_checked
+            guard: handler.can_transit_to(to_state = IfcModelHealthProcessStatePort.SPATIAL_STRUCTURE_CHECKED)
+            action: handler.perform_state_transition(to_state = IfcModelHealthProcessStatePort.SPATIAL_STRUCTURE_CHECKED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcModelHealthProcessStatePort.SHAPE_REPRESENTATION_CONTEXT_CHECKED, to_state = IfcModelHealthProcessStatePort.SPATIAL_STRUCTURE_CHECKED)
+
+      - name: spatial_structure_checked
+        label:
+          en: "Spatial structure Checked"
+          pt-br: "Estrutura espacial Verificado"
+        description:
+          en: "The verification «Spatial structure» was run on the model, and what it found was kept."
+          pt-br: "A verificação «Estrutura espacial» foi executada no modelo, e o que ela achou foi guardado."
+        transitions:
+          - target: object_placement_checked
+            guard: handler.can_transit_to(to_state = IfcModelHealthProcessStatePort.OBJECT_PLACEMENT_CHECKED)
+            action: handler.perform_state_transition(to_state = IfcModelHealthProcessStatePort.OBJECT_PLACEMENT_CHECKED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcModelHealthProcessStatePort.SPATIAL_STRUCTURE_CHECKED, to_state = IfcModelHealthProcessStatePort.OBJECT_PLACEMENT_CHECKED)
+
+      - name: object_placement_checked
+        label:
+          en: "Object placements Checked"
+          pt-br: "Posicionamentos de objetos Verificado"
+        description:
+          en: "The verification «Object placements» was run on the model, and what it found was kept."
+          pt-br: "A verificação «Posicionamentos de objetos» foi executada no modelo, e o que ela achou foi guardado."
+        transitions:
+          - target: ifc_model_validated
+            guard: handler.can_transit_to(to_state = IfcModelHealthProcessStatePort.IFC_MODEL_VALIDATED)
+            action: handler.perform_state_transition(to_state = IfcModelHealthProcessStatePort.IFC_MODEL_VALIDATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcModelHealthProcessStatePort.OBJECT_PLACEMENT_CHECKED, to_state = IfcModelHealthProcessStatePort.IFC_MODEL_VALIDATED)
+
+      # ifc_model_validated is, and always has to be, the last state: every state that is added goes before it.
+      - name: ifc_model_validated
+        label:
+          en: "IFC Model Validated"
+          pt-br: "Modelo IFC Validado"
+        description:
+          en: "The IFC model was validated against its schema and the EXPRESS rules of it, and every issue it has was kept, and the report was written to the report dataset."
+          pt-br: "O modelo IFC foi validado contra o seu schema e as regras EXPRESS dele, e todos os problemas dele foram guardados. O relatório foi gravado no dataset de relatórios."
+        type: final

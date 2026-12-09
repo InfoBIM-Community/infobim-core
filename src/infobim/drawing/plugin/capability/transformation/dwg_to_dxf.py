@@ -11,7 +11,7 @@ class DwgToDxfCapability(TransactionCapability):
     """
     Converts a DWG file into a DXF payload cached under the container.
 
-    The conversion itself, including the ODA File Converter invocation and
+    The conversion itself, including the Node script invocation and
     the content-addressed cache path, lives in DwgToDxfConverter; this
     capability only adapts that transformation to the capability contract.
     """

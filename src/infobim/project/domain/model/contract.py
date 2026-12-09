@@ -15,7 +15,15 @@ class ProjectContract:
     PAYLOAD_DIRECTORY_NAME: ClassVar[str] = "payload"
     TRIPLE_DIRECTORY_NAME: ClassVar[str] = "triple"
     LINKSET_DIRECTORY_NAME: ClassVar[str] = "linkset"
+    FEDERATED_DIRECTORY_NAME: ClassVar[str] = "federated"
+    CACHE_DIRECTORY_NAME: ClassVar[str] = "cache"
     IFC_PROJECT_FILE_NAME: ClassVar[str] = "ifc_project.ttl"
+    FEDERATED_STOREYS_FILE_NAME: ClassVar[str] = "federated_storeys.ttl"
+    FEDERATED_ELEMENTS_FILE_NAME: ClassVar[str] = "federated_elements.ttl"
+
+    REPORT_DATASET_NAME: ClassVar[str] = ".__report__"
+    REPORT_DATASET_TITLE: ClassVar[str] = "InfoBIM Report"
+    DOCUMENT_DIRECTORY_NAME: ClassVar[str] = "document"
 
     INFOBIM_NAMESPACE: ClassVar[str] = "https://infobim.org/ontology/ns#"
 

@@ -17,7 +17,7 @@ statechart:
           en: "Undefined"
           pt-br: "Indefinido"
         description:
-          en: "Initial state before the InfoBIM serve shortcut is in place."
+          en: "Initial state before the InfoBIM serve shortcut and the Node dependencies are in place."
           pt-br: "Estado inicial antes de o atalho de serve do InfoBIM existir."
         transitions:
           - target: serve_shortcut_ready
@@ -27,10 +27,24 @@ statechart:
               - after: handler.validate_state_transition(from_state = InfoBIMInitProcessStatePort.UNDEFINED, to_state = InfoBIMInitProcessStatePort.SERVE_SHORTCUT_READY)
 
       - name: serve_shortcut_ready
-        type: final
         label:
           en: "Serve Shortcut Ready"
           pt-br: "Atalho de Serve Pronto"
         description:
           en: "The project root holds the InfoBIM-Serve.lnk shortcut, which runs infobim serve from the project folder. Where the platform has no shortcuts there is none to hold."
           pt-br: "A raiz do projeto contem o atalho InfoBIM-Serve.lnk, que executa infobim serve a partir da pasta do projeto. Onde a plataforma nao tem atalhos, nao ha o que manter."
+        transitions:
+          - target: node_dependencies_ready
+            guard: handler.can_transit_to(to_state = InfoBIMInitProcessStatePort.NODE_DEPENDENCIES_READY)
+            action: handler.perform_state_transition(to_state = InfoBIMInitProcessStatePort.NODE_DEPENDENCIES_READY)
+            contract:
+              - after: handler.validate_state_transition(from_state = InfoBIMInitProcessStatePort.SERVE_SHORTCUT_READY, to_state = InfoBIMInitProcessStatePort.NODE_DEPENDENCIES_READY)
+
+      - name: node_dependencies_ready
+        type: final
+        label:
+          en: "Node Dependencies Ready"
+          pt-br: "Dependências Node Prontas"
+        description:
+          en: "The npm packages of InfoBIM's Node scripts, which convert DWG sheets into DXF, are installed."
+          pt-br: "Os pacotes npm dos scripts Node do InfoBIM, que convertem pranchas DWG em DXF, estão instalados."

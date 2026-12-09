@@ -7,6 +7,7 @@ from ontobdc.cli.domain.model.command import CliCommandMetadata
 from ontobdc.cli.domain.port.command import CliCommandPort
 from ontobdc.cli.domain.request.command import CliCommandRequest
 from ontobdc.cli.domain.response.command import CommandResponse
+from ontobdc.shared.domain.exception.config import ContainerRootDirectoryNotSetError
 
 from infobim.context.plugin.capability.transformation.entity_uri_resolved import EntityUriResolvedCapability
 
@@ -85,6 +86,10 @@ class ContextEntityDescribeCommand(CliCommandPort):
         try:
             uri: Optional[str] = EntityUriResolvedCapability.resolve(term)
         except LookupError:
+            uri = None
+        except ContainerRootDirectoryNotSetError:
+            # The entities of a dataset are named in a container; with none open there are none to name, and the term is looked for
+            # in what the ontologies call things.
             uri = None
 
         if uri is not None:

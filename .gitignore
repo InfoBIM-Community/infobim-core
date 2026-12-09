@@ -210,3 +210,5 @@ __marimo__/
 
 # Node.js/npm package install trees, local or nested (e.g. 3D asset deps).
 node_modules/
+# Node.js runtime downloaded by `infobim init` for the DWG conversion
+src/infobim/drawing/node/runtime/

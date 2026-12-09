@@ -1,25 +1,68 @@
 # InfoBIM
 
+**Open-source data control for engineering projects.**
+
+InfoBIM turns a folder of engineering project files (IFC models, DWG/DXF drawings, PDFs, spreadsheets) into an organized, checkable project, so people, scripts and AI work on the same trusted information, without changing software or converting files.
+
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/infobim.svg)](https://pypi.org/project/infobim/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22857432.svg)](https://doi.org/10.5281/zenodo.22857432)
 
-InfoBIM is the OpenBIM command line of the **OntoBDC** ecosystem. It turns an
-ordinary folder of building information into an **InfoBIM project**: IFC models,
-DXF/DWG drawings, PDFs, images and spreadsheets are described in a semantic
-graph. The files stay where they are, in their own formats.
+**Get started:** `pip install brasidatacenter ontobdc infobim` · [Quickstart](#quickstart) · [Try it in the browser](https://databim.tech) · [Website](https://infobim.org)
 
-InfoBIM is a thin domain layer on top of [OntoBDC](https://github.com/EliasMPJunior/ontobdc-wip),
-the generic semantic runtime:
+---
 
-- **OntoBDC** owns containers, datasets, the storage index, the RO-Crate and
-  Data Package manifests, health checks and state machines.
+## Why InfoBIM
+
+On a real job, project information lives in dozens of files from different companies and tools. Nobody is quite sure which model is current, what a drawing refers to, or whether a delivery meets the client's requirements. Adding AI on top makes it worse: it answers confidently over data nobody has checked.
+
+InfoBIM fixes the ground the work stands on:
+
+- **Know what you have.** One command registers every file of the job with its type and identity, and shows what each IFC model contains, from the IfcProject down, without opening an authoring tool.
+- **Check before you deliver.** `infobim project --health` runs the project's checks (project identity, units, spatial structure, placements…) and repairs what is safe to repair. Checking models against client requirements (IDS) is on the roadmap.
+- **Let scripts and AI work safely.** Every command answers in JSON. Actions run through declared steps and checks, so automation and AI agents act on verified data and their results can be verified too.
+
+Your files stay where they are, in their original formats. InfoBIM adds a small, open, machine-readable layer next to them.
+
+## Who it's for
+
+- **BIM coordinators and document controllers** who receive models and drawings from many parties and need to know what arrived and whether it's OK.
+- **Engineering and construction firms** that want automation and AI on project data, with answers they can check.
+- **Developers** building tools, scripts or AI agents over project files who need a stable, queryable view of a project instead of re-parsing IFC and DXF every time.
+
+## What it looks like
+
+```bash
+pip install brasidatacenter ontobdc infobim
+
+infobim init                               # this folder now holds your projects
+infobim project --create "Hospital Norte"  # a new project, ready to use
+cd hospital-norte && cp ~/Downloads/estrutura.ifc ~/Downloads/planta.dxf .
+infobim project --refresh                  # register the new files
+infobim project --health                   # is everything consistent?
+infobim project --inspect --json           # the same answer, for your script or agent
+```
+
+The same CLI runs in the browser at [databim.tech](https://databim.tech).
+
+## What makes it different
+
+- **No lock-in.** Files stay in IFC, DWG/DXF, PDF, XLSX. Nothing is imported into a proprietary database.
+- **Rules first, AI where it helps.** Formal rules stay formal and calculations stay verifiable. AI is used for interpretation and language, not as the source of truth.
+- **Open standards underneath.** IFC, IDS, SHACL, RDF/SPARQL, ISO 21597 (ICDD) and RO-Crate. If InfoBIM disappeared tomorrow, your project description would still be readable.
+- **Open source.** Apache 2.0, built in the open, backed by applied research.
+
+---
+
+## How it's built
+
+InfoBIM is the building-information layer of the **OntoBDC** ecosystem:
+
+- **[OntoBDC](https://pypi.org/project/ontobdc/)** is the generic engine. It handles containers, datasets, the storage index, the RO-Crate and Data Package manifests, health checks and state machines.
 - **InfoBIM** adds only what depends on IFC and buildingSMART semantics.
 
-The ontologies both use, such as AECO kinds, file encodings and facades, come
-from the [brasidatacenter](https://github.com/EliasMPJunior/brasidatacenter)
-package. They are looked up by the IRI they are published at.
-
-The same CLI runs in the browser in [databim.tech](https://github.com/EliasMPJunior/databim.tech),
-through Pyodide.
+The shared vocabularies (AECO kinds, file encodings, facades) come from the
+[brasidatacenter](https://pypi.org/project/brasidatacenter/) package and are looked up by the IRI they are published at.
 
 ## Install
 
@@ -45,8 +88,8 @@ Optional extras:
 | `infobim[3d]` | The 3D viewer (PySide6). |
 | `infobim[all]` | Both. |
 
-To read **DWG** drawings, install the ODA File Converter. InfoBIM finds it on
-the `PATH`, or at the executable named by `INFOBIM_ODA_FILE_CONVERTER`.
+To read **DWG** drawings, install Node.js with npm. `infobim init` installs the
+`dwgdxf` npm package that converts a DWG into a DXF.
 
 ## Quickstart
 
@@ -179,7 +222,7 @@ src/infobim/
 ├── cli/        entry point, init, --version, the welcome screen
 ├── project/    project lifecycle: create, list, inspect, health, refresh, update, attach, delete
 ├── ifc/        IFC elements: creation from points, IFC model bootstrap
-├── drawing/    drawings: DXF reading, DWG → DXF through the ODA File Converter
+├── drawing/    drawings: DXF reading, DWG → DXF through a Node script
 ├── context/    the ontology dictionary command
 ├── 2d/, _2d/   the 2D viewer (optional PySide6 extra) and its proxy
 ├── _3d/        the 3D viewer (optional PySide6 extra)
@@ -205,6 +248,14 @@ infobim dev test --e2e    # the end-to-end tests, which run the real infobim exe
 The previous end-to-end suite now lives under `legacy/test/` with the earlier
 implementation. The active suite under `test/` is being rebuilt.
 
+## Professional support
+
+Rolling InfoBIM out across an engineering firm? Implementation and support are available: [elias@brasidata.com](mailto:elias@brasidata.com).
+
+## Cite
+
+Magalhães da Paixão Junior, E., & de Mattos Nascimento, D. L. (2026). *InfoBIM* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.22857431
+
 ## License
 
-[Apache License 2.0](LICENSE).
+Apache License 2.0.

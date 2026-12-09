@@ -75,7 +75,7 @@ class InfoBIMInitStateTransitionHandler(InfoBIMInitStateTransitionHandlerPort):
         "org.infobim.cli.plugin.capability.transformation.target."
     )
     FINAL_STATE: ClassVar[InfoBIMInitProcessStatePort] = (
-        InfoBIMInitProcessState.SERVE_SHORTCUT_READY
+        InfoBIMInitProcessState.NODE_DEPENDENCIES_READY
     )
 
     def __init__(

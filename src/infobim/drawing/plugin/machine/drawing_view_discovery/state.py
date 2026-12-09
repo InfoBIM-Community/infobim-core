@@ -13,7 +13,7 @@ class DrawingViewDiscoveryState(DrawingViewDiscoveryProcessStatePort):
     most heuristic one, each refining the same candidate collection:
     viewports, titles and scales, frames, graphic references, and spatial
     clusters for what none of them delimited. Views are classified only
-    once they are delimited, and then extracted into DXFs of their own.
+    once they are delimited.
 
     ``DRAWING_VIEW_RELATIONSHIPS_MODELED`` is reached once the sheet and
     its views are modelled as ICDD documents and links and as OntoSTEP
@@ -28,7 +28,6 @@ class DrawingViewDiscoveryState(DrawingViewDiscoveryProcessStatePort):
     DRAWING_VIEW_REFERENCES_DETECTED = "__drawing_view_references_detected__"
     DRAWING_VIEW_CLUSTERS_DETECTED = "__drawing_view_clusters_detected__"
     DRAWING_VIEWS_CLASSIFIED = "__drawing_views_classified__"
-    DRAWING_VIEWS_EXTRACTED = "__drawing_views_extracted__"
     DRAWING_VIEW_RELATIONSHIPS_MODELED = "__drawing_view_relationships_modeled__"
 
     def bind_presentation_metadata(

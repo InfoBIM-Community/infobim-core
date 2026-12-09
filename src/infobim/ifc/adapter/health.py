@@ -65,40 +65,20 @@ class IfcModelHealthReport:
     )
 
     @classmethod
-    def of(cls, project_path: Path, model_path: Path) -> List[Dict[str, Any]]:
+    def verify(cls, identifier: str, project_path: Path, model_path: Path) -> Dict[str, Any]:
         """
-        Every verification run on the model: its identifier, label, whether it
-        passed, the model it is about (its path in the project) and, when it
-        did not pass, why.
+        One verification run on the model: its identifier, label, whether it passed, the model it is about (its path in the
+        project) and, when it did not pass, why.
 
-        A verification that cannot run, because the IFC library fails on this
-        model, does not pass and says so.
+        A verification that cannot run, because the IFC library fails on this model, does not pass and says so.
         """
-        scope: str = cls._scope(project_path, model_path)
-        results: List[Dict[str, Any]] = []
-        check: IfcHealthCheck
-        for check in cls.CHECKS:
-            try:
-                details: List[str] = check.diagnose(
-                    project_path=str(project_path),
-                    ifc_model_path=str(model_path),
-                )
-            except Exception as error:
-                details = [f"The verification could not be run: {error}"]
-            results.append(
-                {
-                    "identifier": check.identifier,
-                    "label": check.label,
-                    "passed": not details,
-                    "scope": scope,
-                    "details": details,
-                }
-            )
-        return results
-
-    @staticmethod
-    def _scope(project_path: Path, model_path: Path) -> str:
+        check: IfcHealthCheck = next(check for check in cls.CHECKS if check.identifier == identifier)
         try:
-            return model_path.resolve().relative_to(project_path.resolve()).as_posix()
+            details: List[str] = check.diagnose(project_path=str(project_path), ifc_model_path=str(model_path))
+        except Exception as error:
+            details = [f"The verification could not be run: {error}"]
+        try:
+            scope: str = model_path.resolve().relative_to(project_path.resolve()).as_posix()
         except ValueError:
-            return str(model_path)
+            scope = str(model_path)
+        return {"identifier": check.identifier, "label": check.label, "passed": not details, "scope": scope, "details": details}

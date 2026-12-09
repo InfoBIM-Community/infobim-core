@@ -1,0 +1,93 @@
+statechart:
+  name: StandardInfoBIMIfcNodeMerge
+  label:
+    en: "InfoBIM IFC Node Merge"
+    pt-br: "Junção de Nó IFC do InfoBIM"
+  description:
+    en: "Statechart for joining the federated elements under a node of the spatial hierarchy of an InfoBIM project in one IFC file."
+    pt-br: "Statechart para juntar em um arquivo IFC os elementos federalizados abaixo de um nó da hierarquia espacial de um projeto do InfoBIM."
+
+  root state:
+    name: standard_ifc_node_merge
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the directory of the cache is looked for."
+          pt-br: "Estado inicial antes de o diretório do cache ser procurado."
+        transitions:
+          - target: cache_directory_ready
+            guard: handler.can_transit_to(to_state = IfcNodeMergeProcessStatePort.CACHE_DIRECTORY_READY)
+            action: handler.perform_state_transition(to_state = IfcNodeMergeProcessStatePort.CACHE_DIRECTORY_READY)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcNodeMergeProcessStatePort.UNDEFINED, to_state = IfcNodeMergeProcessStatePort.CACHE_DIRECTORY_READY)
+
+      - name: cache_directory_ready
+        label:
+          en: "Cache Directory Ready"
+          pt-br: "Diretório de Cache Pronto"
+        description:
+          en: "The reserved InfoBIM dataset has the directory cache."
+          pt-br: "O dataset reservado do InfoBIM tem o diretório cache."
+        transitions:
+          - target: federated_node_found
+            guard: handler.can_transit_to(to_state = IfcNodeMergeProcessStatePort.FEDERATED_NODE_FOUND)
+            action: handler.perform_state_transition(to_state = IfcNodeMergeProcessStatePort.FEDERATED_NODE_FOUND)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcNodeMergeProcessStatePort.CACHE_DIRECTORY_READY, to_state = IfcNodeMergeProcessStatePort.FEDERATED_NODE_FOUND)
+
+      - name: federated_node_found
+        label:
+          en: "Federated Node Found"
+          pt-br: "Nó Federado Encontrado"
+        description:
+          en: "The node is in the hierarchy of the federation and has federated elements under it, each with its file."
+          pt-br: "O nó está na hierarquia da federação e tem elementos federalizados abaixo dele, cada um com o seu arquivo."
+        transitions:
+          - target: ifc_merge_signed
+            guard: handler.can_transit_to(to_state = IfcNodeMergeProcessStatePort.IFC_MERGE_SIGNED)
+            action: handler.perform_state_transition(to_state = IfcNodeMergeProcessStatePort.IFC_MERGE_SIGNED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcNodeMergeProcessStatePort.FEDERATED_NODE_FOUND, to_state = IfcNodeMergeProcessStatePort.IFC_MERGE_SIGNED)
+
+      - name: ifc_merge_signed
+        label:
+          en: "IFC Merge Signed"
+          pt-br: "Junção IFC Assinada"
+        description:
+          en: "The join was signed with the hashes of the files of the elements, and the cache says whether a file of that signature is already there."
+          pt-br: "A junção foi assinada com os hashes dos arquivos dos elementos, e o cache diz se já existe um arquivo com essa assinatura."
+        transitions:
+          - target: ifc_federated_merged
+            guard: handler.can_transit_to(to_state = IfcNodeMergeProcessStatePort.IFC_FEDERATED_MERGED)
+            action: handler.perform_state_transition(to_state = IfcNodeMergeProcessStatePort.IFC_FEDERATED_MERGED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcNodeMergeProcessStatePort.IFC_MERGE_SIGNED, to_state = IfcNodeMergeProcessStatePort.IFC_FEDERATED_MERGED)
+
+      - name: ifc_federated_merged
+        label:
+          en: "IFC Federated Merged"
+          pt-br: "IFC Federado Juntado"
+        description:
+          en: "The files of the elements under the node were joined in a new IFC file, unless the cache already had the join."
+          pt-br: "Os arquivos dos elementos abaixo do nó foram juntados em um novo arquivo IFC, a não ser que o cache já tivesse a junção."
+        transitions:
+          - target: ifc_merged_validated
+            guard: handler.can_transit_to(to_state = IfcNodeMergeProcessStatePort.IFC_MERGED_VALIDATED)
+            action: handler.perform_state_transition(to_state = IfcNodeMergeProcessStatePort.IFC_MERGED_VALIDATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcNodeMergeProcessStatePort.IFC_FEDERATED_MERGED, to_state = IfcNodeMergeProcessStatePort.IFC_MERGED_VALIDATED)
+
+      # ifc_merged_validated is, and always has to be, the last state: every state that is added goes before it.
+      - name: ifc_merged_validated
+        label:
+          en: "IFC Merged Validated"
+          pt-br: "IFC Juntado Validado"
+        description:
+          en: "The joined IFC file was validated against its schema and the EXPRESS rules of it, has no issue, and is in the cache under its signature."
+          pt-br: "O arquivo IFC juntado foi validado contra o seu schema e as regras EXPRESS dele, não tem nenhum problema, e está no cache com a sua assinatura."
+        type: final

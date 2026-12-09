@@ -1,6 +1,6 @@
 from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 
 
 class DrawingViewKind(str, Enum):
@@ -199,8 +199,7 @@ class DrawingView:
     One view drawn on a sheet, as the discovery settled it.
 
     ``title_generated`` tells a title read from the drawing apart from the
-    deterministic one given to a view that carries none. ``path`` is the
-    DXF the view was extracted into, once it was.
+    deterministic one given to a view that carries none.
     """
 
     title: str
@@ -209,10 +208,6 @@ class DrawingView:
     scale: Optional[str]
     boundary: DrawingBoundary
     detected_by: Tuple[DrawingViewEvidence, ...]
-    path: Optional[str] = None
-
-    def extracted_to(self, path: str) -> "DrawingView":
-        return replace(self, path=path)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -221,6 +216,5 @@ class DrawingView:
             "kind": self.kind.value,
             "scale": self.scale,
             "boundary": self.boundary.to_list(),
-            "path": self.path,
             "detected_by": [evidence.value for evidence in self.detected_by],
         }

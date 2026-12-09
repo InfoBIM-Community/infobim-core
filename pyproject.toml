@@ -7,19 +7,21 @@ name = "infobim"
 authors = [
     { name = "Elias Magalhães", email = "elias@brasidata.com" }
 ]
-version = "0.17.0"
+version = "0.19.0"
 description = "InfoBIM"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "ontobdc>=0.28.0",
-    "brasidatacenter>=0.17.0",
+    "ontobdc>=0.31.0",
+    "brasidatacenter>=0.23.0",
     "openpyxl>=3.1",
     "matplotlib>=3.8",
     "PyYAML>=6.0",
     "textual-datepicker>=0.2.4",
     "ezdxf>=1.4.4,<2",
     "ifcopenshell",
+    # ifcopenshell's EXPRESS rule runner (validate(..., express_rules=True)) imports _pytest.assertion and declares no dependency on it.
+    "pytest>=8",
     "PyMuPDF>=1.24",
     "textual>=8",
     "textual-image>=0.12",
@@ -60,6 +62,8 @@ infobim = [
     "3d/asset/source/*.html",
     "3d/asset/source/**/*.ts",
     "3d/asset/fixture/*.ifcx",
+    "drawing/node/*.mjs",
+    "drawing/node/package*.json",
     "**/*.yaml",
     "**/*.qml",
     "i18n/locale/*.yaml",

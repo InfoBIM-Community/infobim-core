@@ -1,72 +1,57 @@
-"""Shared file-layout contract for cached drawing transformation payloads."""
+"""Shared file-layout contract for the files a drawing leaves in the project."""
 
-from typing import ClassVar, Tuple
+import re
 import hashlib
 from pathlib import Path
+from typing import ClassVar, Optional, Pattern, Tuple
 
 from infobim.project.domain.model.contract import ProjectContract
 
 
 class TransformationPayloadPath:
-    """Resolve where a transformation's cached output belongs on disk.
+    """Identify a drawing by its content.
 
-    Each output is addressed by the SHA-256 of its source file's bytes, so
-    converting the same content again reuses the same identifier and the
-    same path instead of writing a fresh one: the digest itself is the
-    identifier, not a UUID derived from it, so the cached file can be
-    verified against its source without any separate manifest.
+    A drawing is addressed by the SHA-256 of its bytes, so working on the
+    same content again reuses the same identifier and the same files: the
+    digest itself is the identifier, not a UUID derived from it, so what is
+    kept can be verified against its source without any separate manifest.
     """
-
-    ROOT_SEGMENTS: ClassVar[Tuple[str, ...]] = ("payload", "document", "etl", "format")
 
     @classmethod
     def identifier_for(cls, source: Path) -> str:
         return hashlib.sha256(source.read_bytes()).hexdigest()
 
-    @classmethod
-    def resolve(
-        cls,
-        container: Path,
-        source_format: str,
-        target_format: str,
-        identifier: str,
-        suffix: str,
-    ) -> Path:
-        return cls.directory_for(container, source_format, target_format) / (
-            f"{identifier}{suffix}"
-        )
 
-    @classmethod
-    def directory_for(
-        cls,
-        container: Path,
-        source_format: str,
-        target_format: str,
-    ) -> Path:
-        """Return the directory a source/target pair's cached outputs live in."""
-        return container.joinpath(
-            ProjectContract.DATASET_NAME,
-            *cls.ROOT_SEGMENTS,
-            source_format,
-            target_format,
-        )
+class SheetDocumentPath:
+    """Resolve where what a sheet leaves in the project belongs on disk.
 
-
-class DrawingViewPayloadPath:
-    """Resolve where the Drawing Views extracted from a drawing belong on disk.
-
-    Views are a transformation of their drawing, so they sit in the same
-    payload tree as the other drawing transformations, in a directory
-    addressed by the SHA-256 of the drawing's bytes: extracting the views of
-    the same content again addresses the same directory.
+    The DXF a DWG sheet is converted into goes in the document directory of
+    the project's reserved dataset (``.__infobim__/payload/document``), named
+    after the SHA-256 of the DWG, an underscore and the name of the sheet.
+    Nothing else of a sheet is copied: its views are regions of it.
     """
 
-    ROOT_SEGMENTS: ClassVar[Tuple[str, ...]] = ("payload", "document", "etl", "view")
+    ROOT_SEGMENTS: ClassVar[Tuple[str, ...]] = ("payload", "document")
+    SEPARATOR: ClassVar[str] = "_"
+    DXF_SUFFIX: ClassVar[str] = ".dxf"
+    PREFIXED: ClassVar[Pattern[str]] = re.compile(r"^([0-9a-f]{64})_")
 
     @classmethod
-    def directory_for(cls, container: Path, drawing: Path) -> Path:
-        return container.joinpath(
-            ProjectContract.DATASET_NAME,
-            *cls.ROOT_SEGMENTS,
-            TransformationPayloadPath.identifier_for(drawing),
-        )
+    def directory_for(cls, container: Path) -> Path:
+        return container.joinpath(ProjectContract.DATASET_NAME, *cls.ROOT_SEGMENTS)
+
+    @classmethod
+    def prefix_for(cls, sheet: Path) -> str:
+        """What every file name of what the sheet leaves starts with."""
+        return f"{TransformationPayloadPath.identifier_for(sheet)}{cls.SEPARATOR}"
+
+    @classmethod
+    def hash_of(cls, name: str) -> Optional[str]:
+        """The hash of the sheet a file name starts with, none when it starts with none."""
+        found = cls.PREFIXED.match(name)
+        return found.group(1) if found else None
+
+    @classmethod
+    def converted_for(cls, container: Path, sheet: Path) -> Path:
+        """The DXF a DWG sheet is converted into."""
+        return cls.directory_for(container) / f"{cls.prefix_for(sheet)}{sheet.stem}{cls.DXF_SUFFIX}"

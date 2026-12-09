@@ -39,11 +39,26 @@ class InfoBimAnnotationListCommand(ContainerCommandProxy):
                 "type": "str",
             },
             {
+                "accepts": ["--type"],
+                "valued": True,
+                "parameter": "annotation_type",
+                "description": (
+                    "List only the annotations of this annotation type: its "
+                    "IRI, or a label or identifier in any language."
+                ),
+                "type": "str",
+            },
+            {
+                "accepts": ["--open"],
+                "description": "List only the annotations that are not completed.",
+                "type": "bool",
+            },
+            {
                 "accepts": ["--list"],
                 "description": (
                     "List the annotations of the project, grouped by type."
                 ),
-                "usage": "infobim annotation --list [--global-id <project-global-id>]",
+                "usage": "infobim annotate --list [--type <annotation type>] [--open] [--global-id <project-global-id>]",
             },
         ],
     )

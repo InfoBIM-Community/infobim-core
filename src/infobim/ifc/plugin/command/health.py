@@ -6,7 +6,7 @@ from ontobdc.cli.domain.model.command import CliCommandMetadata
 from ontobdc.cli.domain.request.command import CliCommandRequest
 from ontobdc.cli.domain.response.command import HealthCheckCommandResponse
 
-from infobim.ifc.adapter.health import IfcModelHealthReport
+from infobim.ifc.plugin.machine.ifc_model_health.machine import IfcModelHealthStateTransitionHandler
 from infobim.project.adapter.contract import ProjectGuard
 from infobim.ifc.adapter.models import IfcProjectModels
 
@@ -15,10 +15,11 @@ class IfcHealthCommand(CliCommandPort):
     """
     Report the health of the IFC models of a project.
 
-    Each model goes through the verifications of ``IfcModelHealthReport``, and
-    every one that fails says why. Without ``--ifc-model-path`` the models are
-    all those the project's RO-Crate declares. It only reports: it repairs
-    nothing.
+    Every verification that fails says why. Each model is checked by the ``ifc_model_health`` machine, which ends by validating the model
+    against its schema and the EXPRESS rules of it, writes the report, in markdown, to the report dataset of the project and ends by
+    annotating as an issue each verification that did not hold. Without ``--ifc-model-path`` the models are
+    all those the project's RO-Crate declares. It repairs nothing: what it
+    writes is the report and the issues.
     """
 
     METADATA: CliCommandMetadata = CliCommandMetadata(
@@ -110,11 +111,12 @@ class IfcHealthCommand(CliCommandPort):
         ).expanduser().resolve()
 
         models: List[Path] = self._models(project_path)
-        checks: List[Dict[str, Any]] = [
-            result
-            for model in models
-            for result in IfcModelHealthReport.of(project_path, model)
-        ]
+        checks: List[Dict[str, Any]] = []
+        for model in models:
+            # The machine reads the model it is about from the context, so each model gets its own run.
+            context.set_parameter_value(self.MODEL_PATH_KEY, str(model))
+            answer: Any = IfcModelHealthStateTransitionHandler(context=context).execute()
+            checks.extend(answer.content["checks"])
         healthy: bool = all(check["passed"] for check in checks)
 
         return HealthCheckCommandResponse(

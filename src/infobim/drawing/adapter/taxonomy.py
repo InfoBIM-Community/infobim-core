@@ -16,9 +16,9 @@ class DrawingViewContextKeys:
     SHEET_ENTITIES: ClassVar[str] = "drawing_sheet_entities"
     CANDIDATES: ClassVar[str] = "drawing_view_candidates"
     VIEWS: ClassVar[str] = "drawing_views"
-    VIEWS_DIRECTORY: ClassVar[str] = "drawing_views_directory"
     CONTAINER_PATH: ClassVar[str] = "container_path"
     DRAWING_SOURCE_PATH: ClassVar[str] = "drawing_source_path"
+    CONVERTED_DXF_PATH: ClassVar[str] = "converted_dxf_path"
     RELATIONSHIPS: ClassVar[str] = "drawing_view_relationships"
 
 
@@ -28,9 +28,8 @@ class DrawingViewNamespaces:
 
     ICDD (ISO 21597-1) declares the documents and links them; OntoSTEP /
     STP2OWL gives the sheet and its views their STEP presentation meaning.
-    No canonical STP2OWL namespace for AP242 is available yet, so the STEP
-    one is the provisional namespace the canonical SHACL shapes use; both
-    must change together.
+    The STEP namespace is BrasidataCenter's ``step_presentation`` ontology,
+    the one the canonical SHACL shapes use; both must change together.
     """
 
     CT: ClassVar[Namespace] = Namespace(
@@ -39,7 +38,9 @@ class DrawingViewNamespaces:
     LS: ClassVar[Namespace] = Namespace(
         "https://standards.iso.org/iso/21597/-1/ed-1/en/Linkset#"
     )
-    STEP: ClassVar[Namespace] = Namespace("https://example.org/stp2owl/ap242#")
+    STEP: ClassVar[Namespace] = Namespace("http://datacenter.app.br/ontology/domain/aeco/representation/step_presentation.ttl#")
+    OMG: ClassVar[Namespace] = Namespace("https://w3id.org/omg#")
+    GEO: ClassVar[Namespace] = Namespace("http://www.opengis.net/ont/geosparql#")
     SHAPES_IRI: ClassVar[str] = "http://datacenter.app.br/ontology/domain/aeco/tool/shacl.ttl"
 
 

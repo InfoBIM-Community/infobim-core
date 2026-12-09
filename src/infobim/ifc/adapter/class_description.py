@@ -1,6 +1,7 @@
 from typing import Any, Dict, List, Optional, Tuple
 
 from infobim.ifc.adapter.ifc_datatype import IfcDatatype
+from infobim.ifc.adapter.term_labels import IfcTermLabels
 
 
 class IfcClassDescription:
@@ -64,6 +65,7 @@ class IfcClassDescription:
         for index, attribute in enumerate(entity.all_attributes()):
             attributes.append({
                 "name": attribute.name(),
+                "labels": IfcTermLabels.attribute(attribute.name()),
                 "declared_in": declared_in[attribute.name()],
                 "optional": attribute.optional(),
                 "derived": derived[index],
@@ -95,6 +97,7 @@ class IfcClassDescription:
     def _property_set(cls, template: Any, is_quantity_set: bool, schema: str) -> Dict[str, Any]:
         return {
             "name": template.Name,
+            "labels": IfcTermLabels.property_set(template.Name),
             "kind": "quantity_set" if is_quantity_set else "property_set",
             "description": template.Description or "",
             "applicable_to": template.ApplicableEntity or "",
@@ -111,6 +114,7 @@ class IfcClassDescription:
         datatype, editable = cls._editing(template, schema)
         return {
             "name": template.Name,
+            "labels": IfcTermLabels.of(template.Name),
             "template_type": template.TemplateType,
             "measure": measure or "",
             "datatype": datatype,

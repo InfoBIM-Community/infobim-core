@@ -2,11 +2,12 @@ from pathlib import Path
 from collections.abc import Mapping as MappingABC
 from typing import Any, ClassVar, Dict, List, Mapping, Optional
 
+from ontobdc.cli.adapter.logger import NullLogRepository
 from ontobdc.cli.domain.exception.command import CliCommandArgumentException
 from ontobdc.cli.domain.model.command import CliCommandMetadata
 from ontobdc.cli.domain.port.command import CliCommandPort
 from ontobdc.cli.domain.request.command import CliCommandRequest
-from ontobdc.cli.domain.response.command import CommandResponse
+from ontobdc.cli.domain.response.command import CommandResponse, ExceptionCommandResponse
 from ontobdc.container.plugin.check.is_container_storage_index_ready.check import (
     main as check_container_storage_index_ready,
 )
@@ -22,6 +23,12 @@ from infobim.project.plugin.check.is_project_dataset_ready.hotfix import (
     main as hotfix_project_dataset_ready,
 )
 from ontobdc.container.plugin.command.attach import ContainerAttachCommand
+from infobim.project.plugin.machine.project_refresh.machine import (
+    ProjectRefreshStateTransitionHandler,
+)
+from infobim.project.plugin.machine.project_refresh.port import (
+    ProjectRefreshStateTransitionHandlerPort,
+)
 
 
 class ProjectAttachCommand(CliCommandPort):
@@ -55,6 +62,18 @@ class ProjectAttachCommand(CliCommandPort):
                 "type": "Path",
             },
             {
+                "accepts": ["--config"],
+                "valued": True,
+                "parameter": "config",
+                "description": (
+                    "The config of the application, as text (YAML or JSON), "
+                    "whose constraints the refresh run by the attach "
+                    "replicates into the config of the project. When "
+                    "omitted, the config of the project is left as it is."
+                ),
+                "type": "str",
+            },
+            {
                 "accepts": ["--attach"],
                 "description": (
                     "Validate the project container's metadata, register "
@@ -71,6 +90,7 @@ class ProjectAttachCommand(CliCommandPort):
 
     PROJECT_FLAGS: ClassVar[tuple] = ("--project-path", "--project")
     ATTACH_FLAG: ClassVar[str] = "--attach"
+    CONFIG_FLAG: ClassVar[str] = "--config"
     COMPONENT: ClassVar[str] = "project"
 
     @staticmethod
@@ -83,6 +103,7 @@ class ProjectAttachCommand(CliCommandPort):
 
         attach_seen: bool = False
         project_flag_seen: bool = False
+        config_seen: bool = False
         idx: int = 1
         total: int = len(args)
         while idx < total:
@@ -92,6 +113,12 @@ class ProjectAttachCommand(CliCommandPort):
                     return False
                 attach_seen = True
                 idx += 1
+                continue
+            if token == ProjectAttachCommand.CONFIG_FLAG:
+                if config_seen or idx + 1 >= total or not str(args[idx + 1]).strip():
+                    return False
+                config_seen = True
+                idx += 2
                 continue
             if token in ProjectAttachCommand.PROJECT_FLAGS:
                 if project_flag_seen:
@@ -107,12 +134,6 @@ class ProjectAttachCommand(CliCommandPort):
             return False
 
         if not attach_seen:
-            return False
-        expected_tokens_min: int = 1  # project word excluded
-        actual_rest: int = total - 1
-        if project_flag_seen:
-            expected_tokens_min = 3  # project_flag value attach
-        if actual_rest < expected_tokens_min:
             return False
         return True
 
@@ -135,6 +156,11 @@ class ProjectAttachCommand(CliCommandPort):
                     return False
                 attach_flag_seen = True
                 idx += 1
+                continue
+            if token == self.CONFIG_FLAG:
+                if idx + 1 >= total or not str(command_args[idx + 1]).strip():
+                    return False
+                idx += 2
                 continue
             if token in self.PROJECT_FLAGS:
                 if idx + 1 >= total:
@@ -231,6 +257,21 @@ class ProjectAttachCommand(CliCommandPort):
             )
 
         self._ensure_project_dataset_ready(project_path=target.strip())
+
+        # The container refresh the attach ran is the first stage of the project refresh; the project stage is the
+        # second, so a project attached is a project refreshed and nobody has to refresh it again.
+        project_handler: ProjectRefreshStateTransitionHandlerPort = (
+            ProjectRefreshStateTransitionHandler(
+                context=self._request.context,
+                logger=NullLogRepository(),
+            )
+        )
+        project_response: CommandResponse = project_handler.execute()
+        if isinstance(project_response, ExceptionCommandResponse):
+            return project_response
+        content["container_visited_states"] = content.get("visited_states", [])
+        content.update(project_response.content or {})
+        content["project_visited_states"] = (project_response.content or {}).get("visited_states", [])
 
         title: str = response.title
         if title == "Storage Container Attached":

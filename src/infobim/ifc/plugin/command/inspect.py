@@ -14,7 +14,8 @@ class IfcInspectCommand(CliCommandPort):
     """
     Inspect one IFC element of a project, by its GlobalId.
 
-    The models the project's RO-Crate declares are searched for the element,
+    The models the project's RO-Crate declares, and then the file of the
+    federation that holds the element, are searched for it,
     and the answer has the shape of the listing of the entities of a
     container, with the one model that holds the element and only that element
     in it. Reading IFC needs ``ifcopenshell``.
@@ -50,7 +51,8 @@ class IfcInspectCommand(CliCommandPort):
                 "description": (
                     "The IFC model that holds the element, by its path or "
                     "relative to the project. When omitted, every IFC model "
-                    "the project declares is searched."
+                    "the project declares is searched, and then the file of "
+                    "the federation that holds the element."
                 ),
                 "type": "Path",
             },
@@ -105,10 +107,10 @@ class IfcInspectCommand(CliCommandPort):
 
     def run(self) -> CommandResponse:
         """
-        Find the element in the models of the project and answer it.
+        Find the element in the models or the federation of the project and answer it.
 
         Raises:
-            LookupError: the project's RO-Crate cannot be read, or no model holds an IfcElement with the GlobalId.
+            LookupError: the project's RO-Crate cannot be read, or no model holds an IfcProduct with the GlobalId.
         """
         context: Any = self._request.context
         project_path: Path = Path(str(context.get_parameter_value(self.PROJECT_PATH_KEY))).expanduser().resolve()
@@ -117,7 +119,7 @@ class IfcInspectCommand(CliCommandPort):
         model_path: Optional[Path] = Path(requested) if isinstance(requested, str) and requested.strip() else None
         dataset: Optional[Dict[str, Any]] = IfcElementEntity.find(project_path, guid, model_path)
         if dataset is None:
-            where: str = f"the model {model_path}" if model_path else "the models of the project"
+            where: str = f"the model {model_path}" if model_path else "the models or the federation of the project"
             raise LookupError(f"No entity has the GlobalId {guid} in {where}.")
 
         element: Dict[str, Any] = dataset["entities"][0]

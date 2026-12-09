@@ -16,6 +16,9 @@ from ontobdc.cli.domain.response.command import (
     ExceptionCommandResponse,
 )
 from ontobdc.shared.domain.port.capability import CapabilityPort
+from infobim.project.plugin.capability.transformation.days_cataloged import (
+    ProjectDaysCatalogedCapability,
+)
 from infobim.project.plugin.machine.project_refresh.port import (
     ProjectRefreshProcessStatePort,
     ProjectRefreshStateEvaluatorPort,
@@ -67,6 +70,11 @@ class ProjectRefreshStateEvaluatorAdapter(ProjectRefreshStateEvaluatorPort):
             return reached_state
 
         reached_state = ProjectRefreshProcessState.IFC_PROJECT_REFRESHED
+
+        if not ProjectDaysCatalogedCapability.is_cataloged(context):
+            return reached_state
+
+        reached_state = ProjectRefreshProcessState.DAYS_CATALOGED
 
         # if check_project_ready_to_render(
         #     project_path=str(project_path),

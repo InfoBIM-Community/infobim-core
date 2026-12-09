@@ -52,7 +52,8 @@ class IfcPsetUpdateCommand(CliCommandPort):
                 "description": (
                     "The IFC model that holds the element, by its path or "
                     "relative to the project. When omitted, every IFC model "
-                    "the project declares is searched."
+                    "the project declares is searched, and then the file of "
+                    "the federation that holds the element."
                 ),
                 "type": "Path",
             },
@@ -126,7 +127,7 @@ class IfcPsetUpdateCommand(CliCommandPort):
         Change the properties of the set in the model and write the model back, when something changed.
 
         Raises:
-            LookupError: no model holds an IfcElement with the GlobalId.
+            LookupError: no model holds an IfcProduct with the GlobalId.
             ValueError: a property cannot be changed, or its text is not a value of its datatype.
         """
         context: Any = self._request.context
@@ -146,7 +147,7 @@ class IfcPsetUpdateCommand(CliCommandPort):
 
         located: Optional[Tuple[Path, Any, Any]] = IfcElementEntity.locate(project_path, guid, model_path)
         if located is None:
-            where: str = f"the model {model_path}" if model_path else "the models of the project"
+            where: str = f"the model {model_path}" if model_path else "the models or the federation of the project"
             raise LookupError(f"No entity has the GlobalId {guid} in {where}.")
 
         path, model, element = located

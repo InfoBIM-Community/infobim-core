@@ -7,7 +7,7 @@ from rdflib.namespace import DCTERMS
 from ontobdc.storage.adapter.crate import ContainerRoCrate
 
 from infobim.project.domain.model.contract import ProjectContract
-from infobim.drawing.adapter.transformation_payload import TransformationPayloadPath
+from infobim.drawing.adapter.transformation_payload import SheetDocumentPath, TransformationPayloadPath
 from infobim.drawing.domain.exception.repair import DrawingDwgLinkUnrecoverableError
 
 # Standalone hotfix. It imports no sibling check/hotfix.
@@ -43,8 +43,6 @@ DOCUMENT_INFORMATION_LOCAL_NAME: str = "IfcDocumentInformation"
 GLOBAL_ID_LOCAL_NAME: str = "globalId_IfcRoot"
 NAME_LOCAL_NAME: str = "name_IfcRoot"
 GLOBAL_ID_LENGTH: int = 22
-DWG_FORMAT: str = "dwg"
-DXF_FORMAT: str = "dxf"
 DWG_SUFFIX: str = ".dwg"
 DXF_SUFFIX: str = ".dxf"
 
@@ -143,26 +141,16 @@ def _dwg_hash_of(
     container_path: Path, filename: str, content_identifier: str
 ) -> Optional[str]:
     """
-    Return the source DWG's content hash, read off the cache directory
-    (or hash-named file) the matching cached DXF sits under.
+    Return the source DWG's content hash, which the name of the DXF it was
+    converted into starts with, when that DXF is kept in the project and has
+    the content the linkset says.
     """
-    cache_dir: Path = TransformationPayloadPath.directory_for(
-        container_path, DWG_FORMAT, DXF_FORMAT
-    )
-    if not cache_dir.is_dir():
+    candidate: Path = SheetDocumentPath.directory_for(container_path) / filename
+    if not candidate.is_file():
         return None
-
-    candidate: Path
-    for candidate in cache_dir.rglob(filename):
-        if not candidate.is_file():
-            continue
-        if TransformationPayloadPath.identifier_for(candidate) != content_identifier:
-            continue
-        if candidate.parent == cache_dir:
-            return candidate.stem
-        return candidate.parent.name
-
-    return None
+    if TransformationPayloadPath.identifier_for(candidate) != content_identifier:
+        return None
+    return SheetDocumentPath.hash_of(filename)
 
 
 def _dwg_path_from_project_tree(project_path: Path, dwg_hash: str) -> Optional[Path]:
