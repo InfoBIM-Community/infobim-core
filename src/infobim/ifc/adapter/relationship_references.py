@@ -176,6 +176,7 @@ RELATIONSHIP_STATES: Tuple[RelationshipState, ...] = (
     )),
     RelationshipState("voids", objects=(
         RelationSpec("IfcRelVoidsElement", "HasOpenings", "RelatingBuildingElement", "RelatedOpeningElement", False, False, True),
+        RelationSpec("IfcRelVoidsElement", "VoidsElements", "RelatedOpeningElement", "RelatingBuildingElement", False, False),
     )),
     RelationshipState("fills", objects=(
         RelationSpec("IfcRelFillsElement", "FillsVoids", "RelatedBuildingElement", "RelatingOpeningElement", False, False, True),

@@ -6,10 +6,15 @@ from ontobdc.cli.domain.port.command import CliCommandPort
 from ontobdc.cli.domain.request.command import CliCommandRequest
 from ontobdc.cli.domain.response.command import CommandResponse
 
+from infobim.ifc.adapter.element_classes import IfcElementClasses
 from infobim.ifc.adapter.element_index import IfcElementIndex
 from infobim.ifc.adapter.triple_model import IfcModelFromTriples
 from infobim.project.adapter.contract import ProjectGuard
-from infobim.project.plugin.check.is_federated_directory_ready.check import federated_directory
+from infobim.project.plugin.check.is_federated_directory_ready.check import (
+    federated_directory,
+    main as check_federated_directory_ready,
+)
+from infobim.project.plugin.check.is_federated_directory_ready.hotfix import main as create_federated_directory
 
 
 class ProjectFederateNewCommand(CliCommandPort):
@@ -17,9 +22,11 @@ class ProjectFederateNewCommand(CliCommandPort):
     Create a new element of an IFC class in the federation of an InfoBIM project.
 
     The element has a new GlobalId and no attribute but the class, and it is in no model of the project: it is a file of the
-    federation (``payload/federated/<GlobalId>.ifc``), made as the federation of an element makes its own, in the schema of
-    the elements of the class the federation already has, and it is in the index of the federation with no place in the
-    spatial hierarchy. The class must have a federated element already, which says the schema; with none the command fails.
+    federation (``payload/federated/<GlobalId>.ifc``), made as the federation of an element makes its own, and it is in the
+    index of the federation with no place in the spatial hierarchy. The schema is the one of the elements of the class the
+    federation already has; with none, it is the one the project declares, and then the class must be one an element can be
+    made of in it (``infobim project --federate-new --list``), or the command fails. The directory of the federation is made when
+    the project has none yet, as the federation of an element makes it.
     """
 
     METADATA: CliCommandMetadata = CliCommandMetadata(
@@ -90,8 +97,8 @@ class ProjectFederateNewCommand(CliCommandPort):
         Write the file of the new element to the federation and index it.
 
         Raises:
-            LookupError: the federation has no element of the class, so no schema to make the element in.
-            FileNotFoundError: the federation directory of the project is not there.
+            LookupError: the federation has no element of the class, and the class is not one an element can be made of in the schema of the project.
+            RuntimeError: the federation directory of the project is not there, and could not be made.
         """
         import ifcopenshell
         import ifcopenshell.guid
@@ -101,13 +108,17 @@ class ProjectFederateNewCommand(CliCommandPort):
         siblings: List[Dict[str, Any]] = [
             entry for entry in IfcElementIndex.read(project_path) if entry["ifc_class"] == ifc_class and entry["layout"] is None
         ]
-        if not siblings:
-            raise LookupError(f"The federation of {project_path.name} has no element of the class {ifc_class}, so there is no schema to make a new one in.")
+        if siblings:
+            schema: str = str(ifcopenshell.open(str(project_path / siblings[0]["file"])).schema_identifier)
+        else:
+            # The first element of a class: there is no file of the class to say the schema, so it is the one the project declares.
+            schema = IfcElementClasses.schema_of(project_path)
+            IfcElementClasses.require(schema, ifc_class)
         directory: Path = federated_directory(project_path)
-        if not directory.is_dir():
-            raise FileNotFoundError(f"The federation directory {directory} of {project_path.name} is not there.")
+        # The first element of a federation has no directory to be put in yet: it is made, as the federation of an element makes it.
+        if check_federated_directory_ready(project_path=str(project_path)) != 0 and create_federated_directory(project_path=str(project_path)) != 0:
+            raise RuntimeError(f"The federation directory {directory} of {project_path.name} is not there and could not be made.")
 
-        schema: str = str(ifcopenshell.open(str(project_path / siblings[0]["file"])).schema_identifier)
         model: Any = IfcModelFromTriples().create(project_path, schema)
         guid: str = ifcopenshell.guid.new()
         model.create_entity(ifc_class, GlobalId=guid)

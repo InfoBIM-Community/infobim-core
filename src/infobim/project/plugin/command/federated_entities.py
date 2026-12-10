@@ -8,6 +8,7 @@ from ontobdc.cli.domain.response.command import CommandResponse
 from ontobdc.container.adapter.entity_facade import EntityFacadeLocator
 
 from infobim.ifc.adapter.element import IfcElementEntity
+from infobim.ifc.adapter.element_classes import IfcElementClasses
 from infobim.ifc.adapter.element_index import IfcElementIndex
 from infobim.ifc.adapter.term_labels import IfcTermLabels
 from infobim.project.adapter.contract import ProjectGuard
@@ -21,7 +22,9 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
     entity whose fields are the ones the facade of IfcElement names ``FIELDS``, with the names the facade gives each by language
     (``labels``), so a table of the group is headed, ordered and translated by the facade. The values are read from the file
     of the federation that holds the element, which is where an edit is written, and the layouts of drawings are not elements
-    of a class and are left out. With no federated element of the class the command fails.
+    of a class and are left out. With no federated element of the class the group has no entity, when the class is one an
+    element can be made of in the schema of the project (``infobim project --federate-new --list``), and the command fails
+    when it is not.
     """
 
     METADATA: CliCommandMetadata = CliCommandMetadata(
@@ -95,7 +98,7 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
         The group of the federated elements of the class, one entity for each element, with the fields named by the facade.
 
         Raises:
-            LookupError: the federation has no element of the class, or the facade has no field of a column.
+            LookupError: the federation has no element of the class, and the class is not one an element can be made of in the schema of the project; or the facade has no field of a column.
         """
         import ifcopenshell
 
@@ -104,8 +107,6 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
         entries: List[Dict[str, Any]] = [
             entry for entry in IfcElementIndex.read(project_path) if entry["ifc_class"] == ifc_class and entry["layout"] is None
         ]
-        if not entries:
-            raise LookupError(f"The federation of {project_path.name} has no element of the class {ifc_class}.")
 
         schema: str = ""
         values: List[Dict[str, str]] = []
@@ -118,6 +119,10 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
                 "name": str(element.Name or ""),
                 "tag": str(getattr(element, "Tag", None) or ""),
             })
+        if not entries:
+            # No file of the class says the schema: it is the one the project declares, and the class must be one an element can be made of in it.
+            schema = IfcElementClasses.schema_of(project_path)
+            IfcElementClasses.require(schema, ifc_class)
 
         element_iri: str = IfcElementEntity.ELEMENT_IRIS["IFC4X3" if schema.upper().startswith("IFC4X3") else "IFC4"]
         facade: Any = EntityFacadeLocator.of(element_iri)
