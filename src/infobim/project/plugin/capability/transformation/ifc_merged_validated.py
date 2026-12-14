@@ -7,6 +7,7 @@ from ontobdc.shared.adapter.parameter import RequiredParameter
 from ontobdc.shared.domain.model.capability import CapabilityMetadata
 
 from infobim.ifc.adapter.file_validation import IfcFileValidation
+from infobim.project.plugin.machine.ifc_node_merge.scope import IfcNodeMergeScope
 from infobim.project.plugin.machine.ifc_node_merge.state import IfcNodeMergeProcessState
 
 
@@ -14,8 +15,9 @@ class IfcMergedValidatedCapability(TransactionCapability):
     """
     Validates the joined IFC file against the schema it declares, with the EXPRESS rules of it, and gives it its name in the cache.
     Any issue stops the machine with all of them told, and the file is removed: a file that is not valid is never taken as the join
-    of the elements. The files of the node that the cache has under other signatures are the joins of files that are not the ones
-    of now, and are removed. A join that was in the cache is already valid, and is left as it is.
+    of the elements. The files of the scope that the cache has under other signatures are the joins of files that are not the ones
+    of now, and are removed; the files of other scopes, even of the same node, are not of this join and are left. A join that was in
+    the cache is already valid, and is left as it is.
     """
 
     METADATA: CapabilityMetadata = CapabilityMetadata(
@@ -43,7 +45,7 @@ class IfcMergedValidatedCapability(TransactionCapability):
 
     def execute(self, context: CliContextPort) -> Dict[str, Any]:
         target: Path = Path(str(RequiredParameter.of(context, "merged_ifc_path")))
-        node: str = str(RequiredParameter.of(context, "ifc_node_guid"))
+        scope: IfcNodeMergeScope = IfcNodeMergeScope.of(context)
         pending_value: Any = context.get_parameter_value("ifc_merge_pending_path")
         if not isinstance(pending_value, str):
             raise ValueError("The state that joins the elements did not say which file it wrote.")
@@ -59,7 +61,7 @@ class IfcMergedValidatedCapability(TransactionCapability):
         elif not target.is_file():
             raise FileNotFoundError(f"The join {target} is not in the cache, and no file was written for it.")
 
-        for stale in target.parent.glob(f"{node}.*.ifc*"):
+        for stale in target.parent.glob(f"{scope.key}.*.ifc*"):
             if stale != target:
                 stale.unlink()
 

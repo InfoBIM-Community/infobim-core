@@ -5,8 +5,9 @@ from infobim.project.plugin.machine.ifc_node_merge.port import IfcNodeMergeProce
 
 class IfcNodeMergeProcessState(IfcNodeMergeProcessStatePort):
     """
-    The states the joining of the federated elements under a node (a site, a building, a storey or a space) passes through: the
-    directory the joined files are cached in is put in place, then the elements under the node are found in the index of the
+    The states the joining of the federated elements of a scope passes through (the scope is the elements under a node, a site, a
+    building, a storey or a space, or the ones the node is the last place of, or the ones in no place, of one IFC class or of all):
+    the directory the joined files are cached in is put in place, then the elements of the scope are found in the index of the
     federation, then the join is signed (the hashes of the files of the elements, with the version of the joining, make the name of
     the cached file), then, when no cached file has that name, their files are joined in a new IFC file, and last that file is
     validated and, being valid, takes its name in the cache. IFC_MERGED_VALIDATED is, and always has to be, the last state of the

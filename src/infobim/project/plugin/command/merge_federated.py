@@ -10,21 +10,25 @@ from infobim.project.adapter.contract import ProjectGuard
 from infobim.project.plugin.machine.ifc_node_merge.machine import (
     IfcNodeMergeStateTransitionHandler,
 )
+from infobim.project.plugin.machine.ifc_node_merge.scope import IfcNodeMergeScope
 
 
 class ProjectMergeFederatedCommand(CliCommandPort):
     """
-    Join the federated elements under a node of the spatial hierarchy of an InfoBIM project in one IFC file.
+    Join the federated elements of a part of the federation of an InfoBIM project in one IFC file.
 
-    The node is a site, a building, a storey or a space, named by its GlobalId, ``--guid``; what is joined is every federated element
-    under it. The project is the one ``--global-id`` selects, or the one the current directory is in. The command checks the
-    project and runs the machine that joins the elements, which owns everything from there.
+    The part is what the tree of the federation shows under one of its rows. A node of the spatial hierarchy, a site, a building, a
+    storey or a space, named by its GlobalId, ``--guid``, has every federated element under it; ``--direct`` narrows that to the
+    elements the node is the last place of (the ones of a storey that are in none of its spaces), and with no ``--guid`` it is
+    the elements that are in no place at all. ``--ifc-class`` narrows what is found to the elements of one IFC class. The project
+    is the one ``--global-id`` selects, or the one the current directory is in. The command checks the project and runs the machine
+    that joins the elements, which owns everything from there.
     """
 
     METADATA: CliCommandMetadata = CliCommandMetadata(
         id="project_merge_federated",
         logical_component="project",
-        description="Join the federated elements under a node of the spatial hierarchy of an InfoBIM Project in one IFC file.",
+        description="Join the federated elements under a node of the spatial hierarchy of an InfoBIM Project, or those of it in one IFC class, in one IFC file.",
         arguments=[
             {
                 "accepts": ["--global-id"],
@@ -46,9 +50,27 @@ class ProjectMergeFederatedCommand(CliCommandPort):
                 "type": "str",
             },
             {
+                "accepts": ["--ifc-class"],
+                "valued": True,
+                "parameter": "ifc_class",
+                "description": "Join only the federated elements of this IFC class, such as IfcBeam.",
+                "type": "str",
+            },
+            {
+                "accepts": ["--direct"],
+                "valued": False,
+                "description": (
+                    "Join only the elements that the node is the last place of, and not those of the places under it; "
+                    "with no --guid, the elements that are in no place at all."
+                ),
+            },
+            {
                 "accepts": ["--merge-federated"],
-                "description": "Join the federated elements under the node in one IFC file.",
-                "usage": "infobim project --merge-federated --guid <node-global-id> [--global-id <project-global-id>]",
+                "description": "Join the federated elements under the node, or those of it in one class, in one IFC file.",
+                "usage": (
+                    "infobim project --merge-federated (--guid <node-global-id> [--direct] | --direct) "
+                    "[--ifc-class <IfcClass>] [--global-id <project-global-id>]"
+                ),
             },
         ],
     )
@@ -57,6 +79,8 @@ class ProjectMergeFederatedCommand(CliCommandPort):
     MERGE_FLAG: ClassVar[str] = "--merge-federated"
     SELECTOR_FLAG: ClassVar[str] = "--global-id"
     GUID_FLAG: ClassVar[str] = "--guid"
+    CLASS_FLAG: ClassVar[str] = "--ifc-class"
+    DIRECT_FLAG: ClassVar[str] = "--direct"
     PROJECT_PATH_KEY: ClassVar[str] = "container_path"
 
     @staticmethod
@@ -92,20 +116,43 @@ class ProjectMergeFederatedCommand(CliCommandPort):
 
     def run(self) -> CommandResponse:
         """
-        Run the machine that joins the federated elements.
+        Run the machine that joins the federated elements, with the scope of this run in the context.
+
+        The context is kept between runs, so a flag this run does not have is not left with the value an earlier run gave it:
+        it would join what nobody asked for. ``--direct`` has no value, so the context does not get it from the arguments.
         """
-        return IfcNodeMergeStateTransitionHandler(context=self._request.context).execute()
+        context: Any = self._request.context
+        args: List[str] = self._request.command_args
+        flag: str
+        key: str
+        for flag, key in (
+            (self.GUID_FLAG, IfcNodeMergeScope.NODE_KEY),
+            (self.CLASS_FLAG, IfcNodeMergeScope.CLASS_KEY),
+        ):
+            if flag in args:
+                context.set_parameter_value(key, args[args.index(flag) + 1])
+            else:
+                context.delete_parameter(key)
+        context.set_parameter_value(IfcNodeMergeScope.DIRECT_KEY, self.DIRECT_FLAG in args)
+
+        return IfcNodeMergeStateTransitionHandler(context=context).execute()
 
     @staticmethod
     def _matches(scoped_args: List[str]) -> bool:
         """
-        Report whether these scoped args are --merge-federated, with --guid, with a value, and
-        optionally --global-id with a value, in any order and none repeated.
+        Report whether these scoped args are --merge-federated, with a scope (--guid with a value, or --direct, or both),
+        optionally --ifc-class and --global-id with values, in any order and none repeated.
         """
         remaining: List[str] = list(scoped_args)
         if remaining.count(ProjectMergeFederatedCommand.MERGE_FLAG) != 1:
             return False
         remaining.remove(ProjectMergeFederatedCommand.MERGE_FLAG)
+
+        direct: int = remaining.count(ProjectMergeFederatedCommand.DIRECT_FLAG)
+        if direct > 1:
+            return False
+        if direct:
+            remaining.remove(ProjectMergeFederatedCommand.DIRECT_FLAG)
 
         if len(remaining) % 2 != 0:
             return False
@@ -113,11 +160,14 @@ class ProjectMergeFederatedCommand(CliCommandPort):
         values: List[str] = remaining[1::2]
         if len(set(flags)) != len(flags):
             return False
-        required: List[str] = [ProjectMergeFederatedCommand.GUID_FLAG]
-        if any(flag not in flags for flag in required):
-            return False
-        allowed: List[str] = [*required, ProjectMergeFederatedCommand.SELECTOR_FLAG]
+        allowed: List[str] = [
+            ProjectMergeFederatedCommand.GUID_FLAG,
+            ProjectMergeFederatedCommand.CLASS_FLAG,
+            ProjectMergeFederatedCommand.SELECTOR_FLAG,
+        ]
         if any(flag not in allowed for flag in flags):
+            return False
+        if not direct and ProjectMergeFederatedCommand.GUID_FLAG not in flags:
             return False
 
         return all(value.strip() and not value.startswith("--") for value in values)

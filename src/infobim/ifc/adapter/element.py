@@ -7,6 +7,7 @@ from ontobdc.container.adapter.entity_rules import EntityFieldRules
 from infobim.ifc.adapter.element_attributes import IfcElementAttributes
 from infobim.ifc.adapter.element_index import IfcElementIndex
 from infobim.ifc.adapter.element_triples import IfcElementTriples
+from infobim.ifc.adapter.project_descriptor import IfcProjectDescriptor
 from infobim.project.domain.model.contract import ProjectContract
 
 
@@ -107,6 +108,9 @@ class IfcElementEntity:
                 raise
             raise RuntimeError("Reading IFC models needs ifcopenshell, which is not installed here.") from error
 
+        if model_path is not None and IfcProjectDescriptor.holds(project_path, model_path):
+            return IfcProjectDescriptor.locate(project_path, guid)
+
         from infobim.ifc.adapter.models import IfcProjectModels
 
         models: Optional[List[Path]] = [cls._model(project_path, model_path)] if model_path else IfcProjectModels.paths(project_path)
@@ -157,6 +161,9 @@ class IfcElementEntity:
             return None
 
         path, model, entity = located
+        if IfcProjectDescriptor.is_descriptor(project_path, path):
+            return IfcProjectDescriptor.dataset(project_path, entity)
+
         return cls.dataset(project_path, path, model, [entity], detailed=True)
 
     @classmethod
@@ -173,6 +180,9 @@ class IfcElementEntity:
             return None
 
         path, model, entity = located
+        if IfcProjectDescriptor.is_descriptor(project_path, path):
+            return IfcProjectDescriptor.update(project_path, entity, changes)
+
         facade: Any = EntityFacadeLocator.of(cls.element_iri(model))
         fields: Dict[str, Any] = {field.identifier: field for field in facade.fields}
         triples: IfcElementTriples = IfcElementTriples(project_path)
@@ -220,6 +230,14 @@ class IfcElementEntity:
             triples.write(namespace, entity.is_a(), entity.GlobalId, kept_changes)
 
         return sorted([*changed, *changed_attributes])
+
+    @staticmethod
+    def save(project_path: Path, path: Path, model: Any) -> None:
+        """Write the model back to where ``locate`` read it: its file, or the descriptor of the project when it is the one of the IfcProject."""
+        if IfcProjectDescriptor.is_descriptor(project_path, path):
+            IfcProjectDescriptor.save(project_path, model)
+        else:
+            model.write(str(path))
 
     @staticmethod
     def _reindex_name(project_path: Path, guid: str, name: str) -> None:

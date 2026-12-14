@@ -153,7 +153,7 @@ class IfcPsetUpdateCommand(CliCommandPort):
         path, model, element = located
         changed: List[str] = IfcElementPropertySetUpdate.apply(element, set_name, changes)
         if changed:
-            model.write(str(path))
+            IfcElementEntity.save(project_path, path, model)
 
         return CommandResponse(
             title="Property Set Updated",

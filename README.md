@@ -1,261 +1,289 @@
 # InfoBIM
 
-**Open-source data control for engineering projects.**
+InfoBIM is the `infobim` command-line package (version 0.20.0) for an OntoBDC project that carries an IfcProject. It registers the files of a project, reads and edits IFC, federates elements, joins a part of that federation into one IFC file, classifies elements into the AECO disciplines, and validates models against IDS requirements.
 
-InfoBIM turns a folder of engineering project files (IFC models, DWG/DXF drawings, PDFs, spreadsheets) into an organized, checkable project, so people, scripts and AI work on the same trusted information, without changing software or converting files.
+Author: Elias Magalhães, BrasiData (`elias@brasidata.com`, GitHub [EliasMPJunior](https://github.com/EliasMPJunior)). The engine is [OntoBDC](https://github.com/EliasMPJunior/ontobdc-wip). Vocabularies and the buildingSMART Data Dictionary (bSDD) names ship in [brasidatacenter](https://github.com/EliasMPJunior/brasidatacenter).
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![PyPI](https://img.shields.io/pypi/v/infobim.svg)](https://pypi.org/project/infobim/)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22857432.svg)](https://doi.org/10.5281/zenodo.22857432)
+The same commands are what the web app at [databim.tech](https://databim.tech) runs. The site is [infobim.org](https://infobim.org).
 
-**Get started:** `pip install brasidatacenter ontobdc infobim` · [Quickstart](#quickstart) · [Try it in the browser](https://databim.tech) · [Website](https://infobim.org)
+| Repository | Role |
+|---|---|
+| [infobim-wip](https://github.com/EliasMPJunior/infobim-wip) | This package: the `infobim` CLI |
+| [ontobdc-wip](https://github.com/EliasMPJunior/ontobdc-wip) | Container, dataset, annotation, comment and state-machine engine |
+| [brasidatacenter](https://github.com/EliasMPJunior/brasidatacenter) | Ontologies, AECO kinds, bSDD IFC 4.3 names |
+| [ontobdc-ddock](https://github.com/EliasMPJunior/ontobdc-ddock) | Application shell |
+| [databim.tech](https://github.com/EliasMPJunior/databim.tech) | Web addon `org.infobim` |
+| [ontobdc-addon](https://github.com/EliasMPJunior/ontobdc-addon) | Annotation, productivity and brasibim addons |
+| [brasibim](https://github.com/EliasMPJunior/brasibim) | Django server |
+| [ontobdc-dev](https://github.com/EliasMPJunior/ontobdc-dev) | Development tools behind `infobim dev` |
 
----
-
-## Why InfoBIM
-
-On a real job, project information lives in dozens of files from different companies and tools. Nobody is quite sure which model is current, what a drawing refers to, or whether a delivery meets the client's requirements. Adding AI on top makes it worse: it answers confidently over data nobody has checked.
-
-InfoBIM fixes the ground the work stands on:
-
-- **Know what you have.** One command registers every file of the job with its type and identity, and shows what each IFC model contains, from the IfcProject down, without opening an authoring tool.
-- **Check before you deliver.** `infobim project --health` runs the project's checks (project identity, units, spatial structure, placements…) and repairs what is safe to repair. Checking models against client requirements (IDS) is on the roadmap.
-- **Let scripts and AI work safely.** Every command answers in JSON. Actions run through declared steps and checks, so automation and AI agents act on verified data and their results can be verified too.
-
-Your files stay where they are, in their original formats. InfoBIM adds a small, open, machine-readable layer next to them.
-
-## Who it's for
-
-- **BIM coordinators and document controllers** who receive models and drawings from many parties and need to know what arrived and whether it's OK.
-- **Engineering and construction firms** that want automation and AI on project data, with answers they can check.
-- **Developers** building tools, scripts or AI agents over project files who need a stable, queryable view of a project instead of re-parsing IFC and DXF every time.
-
-## What it looks like
-
-```bash
-pip install brasidatacenter ontobdc infobim
-
-infobim init                               # this folder now holds your projects
-infobim project --create "Hospital Norte"  # a new project, ready to use
-cd hospital-norte && cp ~/Downloads/estrutura.ifc ~/Downloads/planta.dxf .
-infobim project --refresh                  # register the new files
-infobim project --health                   # is everything consistent?
-infobim project --inspect --json           # the same answer, for your script or agent
-```
-
-The same CLI runs in the browser at [databim.tech](https://databim.tech).
-
-## What makes it different
-
-- **No lock-in.** Files stay in IFC, DWG/DXF, PDF, XLSX. Nothing is imported into a proprietary database.
-- **Rules first, AI where it helps.** Formal rules stay formal and calculations stay verifiable. AI is used for interpretation and language, not as the source of truth.
-- **Open standards underneath.** IFC, IDS, SHACL, RDF/SPARQL, ISO 21597 (ICDD) and RO-Crate. If InfoBIM disappeared tomorrow, your project description would still be readable.
-- **Open source.** Apache 2.0, built in the open, backed by applied research.
-
----
-
-## How it's built
-
-InfoBIM is the building-information layer of the **OntoBDC** ecosystem:
-
-- **[OntoBDC](https://pypi.org/project/ontobdc/)** is the generic engine. It handles containers, datasets, the storage index, the RO-Crate and Data Package manifests, health checks and state machines.
-- **InfoBIM** adds only what depends on IFC and buildingSMART semantics.
-
-The shared vocabularies (AECO kinds, file encodings, facades) come from the
-[brasidatacenter](https://pypi.org/project/brasidatacenter/) package and are looked up by the IRI they are published at.
+License: Apache 2.0.
 
 ## Install
 
-InfoBIM needs **Python 3.11 or later**, which `brasidatacenter` requires.
-Install its two sibling packages first, then InfoBIM:
+`pyproject.toml` allows Python `>=3.10`. The required `brasidatacenter>=0.23.0` requires Python `>=3.11`, so a working environment is Python 3.11 or later.
 
 ```bash
-pip install brasidatacenter ontobdc infobim
+pip install infobim
 ```
 
-To work on the code, install the three repositories in editable mode in one
-virtual environment (`reinstall.sh` does it for InfoBIM):
+That installs the console script `infobim = infobim.cli:main` and these dependencies, at the pins in `pyproject.toml`:
+
+| Package | Pin |
+|---|---|
+| ontobdc | `>=0.31.0` |
+| brasidatacenter | `>=0.23.0` |
+| openpyxl | `>=3.1` |
+| matplotlib | `>=3.8` |
+| PyYAML | `>=6.0` |
+| textual-datepicker | `>=0.2.4` |
+| ezdxf | `>=1.4.4,<2` |
+| ifcopenshell | no version pin |
+| pytest | `>=8` (imported by ifcopenshell's EXPRESS rule runner) |
+| PyMuPDF | `>=1.24` |
+| textual | `>=8` |
+| textual-image | `>=0.12` |
+| pillow | `>=10` |
+
+Optional extras, each adding `PySide6` with no version pin:
+
+| Extra | What it is used for |
+|---|---|
+| `infobim[2d]` | Qt DXF viewer. `infobim 2d --enable` runs `pip install --upgrade 'infobim[2d]'` in the current interpreter. |
+| `infobim[3d]` | Qt Quick 3D IFC viewer opened from the interactive project tree. |
+| `infobim[all]` | Both. |
+
+Reading a DWG needs Node.js and npm. `infobim init` installs the npm packages under `src/infobim/drawing/node` (`dwgdxf` 2.1.0), which convert a DWG to a DXF.
+
+From a checkout, `./reinstall.sh` uninstalls `infobim`, deletes `build/`, `dist/` and the egg-info, and runs `pip install -e .`. To develop against the sibling checkouts:
 
 ```bash
 pip install -e ../brasidatacenter -e ../ontobdc-wip -e .
 ```
 
-Optional extras:
+## Output
 
-| Extra | What it adds |
-|---|---|
-| `infobim[2d]` | The 2D drawing viewer (PySide6), used to pick points on a drawing. `infobim 2d --enable` installs it into the running environment. |
-| `infobim[3d]` | The 3D viewer (PySide6). |
-| `infobim[all]` | Both. |
+Every command can be rendered as Rich text (the default), `--json`, or `--html`. `--silent` and `-s` suppress the response. An interactive command (`project --inspect --interactive`) rejects `--json` and `--html`. `infobim` with no arguments, `infobim hello`, `infobim --help` and `infobim -h` print the command tree. `infobim --version` and `infobim -v` print the installed distribution version.
 
-To read **DWG** drawings, install Node.js with npm. `infobim init` installs the
-`dwgdxf` npm package that converts a DWG into a DXF.
+A project command uses the project of the current directory, or `--global-id` (the IfcProject GlobalId, or the container storage id).
 
-## Quickstart
+## Quick start
 
 ```bash
 mkdir ~/obras && cd ~/obras
-infobim init                              # makes this folder a storage root
-
-infobim project --create "Hospital Norte"   # creates and registers ./hospital-norte
+infobim init
+infobim project --create "Hospital Norte"
 cd hospital-norte
-
 cp ~/Downloads/estrutura.ifc ~/Downloads/planta.dxf .
-infobim project --refresh                 # registers the new files in the project
-
-infobim project --inspect                 # what the project holds, from its IfcProject down
-infobim project --entity                  # the entities the project holds, by dataset
-infobim project --health                  # every check the project must pass
-infobim project --list                    # (from anywhere under the root) every project
+infobim project --refresh
+infobim project --inspect
+infobim project --health
+infobim ifc --health --ifc-model-path estrutura.ifc
 ```
 
-Every command answers in JSON with `--json`. This is how databim.tech reads
-the answers.
+`infobim init` runs OntoBDC's init, then installs the DWG npm packages and, on Windows, writes `InfoBIM-Serve.lnk`, which starts `infobim serve` in that folder.
 
-## Concepts
+`infobim serve` listens on `127.0.0.1:8765` until interrupted. `GET /ping` returns JSON with `status`, `app` (`infobim`) and `version`. Any other path returns 404.
 
-### Storage root
+## Project
 
-`infobim init` makes a folder a **storage root** by creating a
-`.__ontobdc__/` directory in it:
-
-- `config.yaml` is the marker that identifies the root.
-- `storage.ttl` is the index of the projects registered under the root.
-
-Commands find the root by walking up from the current directory to that
-marker. A root can be moved, or created in one file system and opened in
-another (for example, created in the browser and opened on disk): the
-locations recorded in the index are read relative to where the root is now.
-A recorded location outside the root is an error, not something silently
-tolerated.
-
-### Project
-
-A project is an **OntoBDC container**, a folder registered in the root's index,
-that carries InfoBIM's **reserved dataset**, `.__infobim__/`. That dataset
-holds the IfcProject declaration. The IfcProject's GlobalId is the project's
-identity.
+`infobim project --create "<title>"` makes a folder from the title's slug, registers it in the storage index, writes the reserved dataset `.__infobim__/`, and refreshes the project.
 
 ```text
 hospital-norte/
 ├── .__ontobdc__/
-│   ├── container.ttl             the container's metadata and its datasets
-│   ├── ro-crate-metadata.json    every file of the project, with its media type
-│   └── datapackage.json          the tabular files, for frictionless
-├── .__infobim__/                 the reserved InfoBIM dataset
-│   ├── .__ontobdc__/dataset.ttl
+├── .__infobim__/
 │   └── payload/
-│       ├── triple/ifc_project.ttl    the IfcProject (GlobalId, name)
-│       └── linkset/dataset_facade.ttl
+│       ├── triple/ifc_project.ttl
+│       ├── triple/federated_elements.ttl
+│       ├── federated/
+│       └── cache/
+├── .__report__/payload/document/    # markdown from `ifc --health`
 ├── estrutura.ifc
 └── planta.dxf
 ```
 
-`--create <name>` takes a **name**. The project goes into a subfolder named
-after its slug (`"Hospital Norte"` → `hospital-norte/`) under the current
-storage root. Creating a project also refreshes it, so a new project already
-passes `project --health`.
+The IfcProject in `payload/triple/ifc_project.ttl` is the project's identity. Its schema is the buildingSMART release URI encoded by the ifcOWL type (default `https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/`).
 
-### Choosing the project a command acts on
-
-Every project command acts on:
-
-- the project of the **current directory**, or
-- the project whose IfcProject GlobalId is given with `--global-id <GlobalId>`.
-
-### Refresh
-
-`infobim project --refresh` brings a project in line with its folder, in two
-stages:
-
-1. **OntoBDC's container refresh.** It checks the container and each of its
-   datasets, repairing what fails. It removes stray files. It rewrites the
-   Data Package and the RO-Crate, so files added, changed or removed are
-   recorded. A dataset still unhealthy after its repair **fails the refresh**,
-   naming the dataset and the checks it fails.
-2. **InfoBIM's project refresh.** It reconciles the reserved dataset and the
-   IfcProject on top of the refreshed container.
-
-Each file is recorded in the RO-Crate with a media type (`encodingFormat`):
-
-- For the domain's own formats, it is the one the AECO ontology declares:
-  `application/x-step` for IFC, `image/vnd.dxf` for DXF.
-- For any other file, it is the type built into Python.
-- An extension that neither knows gets no media type.
-
-The result is the same on every machine.
-
-## Commands
-
-| What | Command |
+| Command | What it does |
 |---|---|
-| Make the current folder a storage root | `infobim init` |
-| Show the version | `infobim --version` |
-| Create a project under the current root | `infobim project --create "<name>"` |
-| List the registered projects | `infobim project --list` |
-| Show what a project holds | `infobim project --inspect` |
-| The same, in an interactive tree (Textual) | `infobim project --inspect --interactive` |
-| Check a project's health | `infobim project --health` |
-| Register a project's files after they change | `infobim project --refresh` |
-| Write metadata from a source | `infobim project --update <file.csv \| file.json \| key=value,…>` |
-| Create a dataset inside a project | `infobim project --create-dataset "<title>"` |
-| Register a project copied from elsewhere | `infobim project --project-path <path> --attach` |
-| Unregister a project (its files stay) | `infobim project --delete <GlobalId>` |
-| Look a term up in the ontology dictionary | `infobim context --term "<term>" --inspect` |
-| Create IFC elements of the kind a term names, at points picked on a drawing | `infobim ifc --term "<term>" --point <drawing.dxf\|.dwg> [--ifc-model-path <model.ifc>]` |
-| Install the 2D extra | `infobim 2d --enable` |
-| Run the development tools (tests, …) of `ontobdc-dev` | `infobim dev …` |
+| `infobim project --list` | Projects registered in the storage root. |
+| `infobim project --inspect` | Tree of the project. |
+| `infobim project --inspect --interactive` | Same tree in a Textual screen (`-i`). Keys: e expand all, c collapse all, q quit, arrows, Enter or Space. Opening an IFC file uses the Qt 3D viewer; a drawing uses the Qt 2D viewer. |
+| `infobim project --health` | Checks `project_dataset_ready`, `ifc_project_ready`, `ifc_project_schema_ready`, then the OntoBDC container checks. |
+| `infobim project --health --config <yaml-or-json>` | Same, and warns when the project does not hold the constraints in that text. |
+| `infobim project --refresh` | Reconciles the container and the IfcProject with the folder. |
+| `infobim project --update <file.csv\|file.json\|key=value,…>` | Writes metadata from that source. |
+| `infobim project --create-dataset "<title>"` | Dataset inside the project. |
+| `infobim project --attach [--project-path <path>\|--project <path>] [--config <text>]` | Registers a project copied from elsewhere. Refuses a folder that is not an InfoBIM project. `--config` is copied into the project by the refresh that follows. |
+| `infobim project --delete <storage-id>` | Removes the index entry. The files stay. |
+| `infobim project --remote <http(s)-url-of-a-.obdc>` | Downloads that file into the current directory. An existing file of the same name is left in place. |
+| `infobim project --entity` | Entities, by dataset. |
+| `infobim project --entity <type> --list` | Instances of one type. `IfcElement` is read from the IFC models with ifcopenshell. |
+| `infobim project --entity <type> --tree` | Those instances as a tree. |
+| `infobim project --entity <type> --dataset` | Ensures the dataset for that type exists. |
+| `infobim project --entity <id> --inspect` | One entity. An id no dataset keeps is answered as an IFC element. |
+| `infobim project --entity <id> --update <source>` | Changes that entity, or the IFC element with that id. |
+| `infobim project --kind <identifier> --list` | IFC elements of one AECO kind. See Classification. |
+| `infobim run --fsm <statechart.yaml> [--<parameter> <value>…]` | Runs that state machine on the project. |
 
-Every project command also accepts `--global-id <GlobalId>` instead of the
-current directory, and `--json` for a machine-readable answer. `infobim --help`
-lists every command with its flags.
+Creating, updating and deleting other entity types uses OntoBDC's container entity commands, with `--global-id` instead of `--container`.
 
-`infobim ifc --point` opens the drawing in the 2D viewer to pick the points. It
-creates the elements in the model `--ifc-model-path` names. Without it, they
-go into the project's own model, named after its IfcProject GlobalId; that
-model is created and declared in the project if it does not exist yet.
+## Federation and merge
+
+Federated elements are indexed in `.__infobim__/payload/triple/federated_elements.ttl` (GlobalId, name, IFC class, file, and the site, building, storey and space, each by GlobalId and name). A drawing layout also records the drawing path and the layout name.
+
+| Command | What it does |
+|---|---|
+| `infobim project --federate --ifc-model-path <model.ifc> --guid <GlobalId>` | Copies one element into `payload/federated`. `IfcRelAssociatesClassification` and the other relationships the machine copies are kept on the copy. |
+| `infobim project --federated` | Lists the index. Each class includes bSDD `labels`. |
+| `infobim project --federate-new --list` | IFC classes an element can be created as: non-abstract subclasses of `IfcElement` in the project's schema, with bSDD labels. |
+| `infobim project --federate-new --ifc-class <IfcClass>` | New element in the federation, with no place in the spatial hierarchy. |
+| `infobim project --federated-entities --ifc-class <IfcClass>` | Those elements as a group `federated:<IfcClass>`, with property values and `addableColumns`. |
+| `infobim project --federated-columns --ifc-class <IfcClass>` | Property sets that can be added as columns of that table. |
+| `infobim project --delete-federated --guid <GlobalId>` | Removes the element from the index and deletes its federated file. |
+| `infobim project --guid <GlobalId> --by '[x, y, z]'` | Moves it in the federated file, in metres, in world axes. The orientation stays. |
+| `infobim project --guid <GlobalId> --rotation '[r00, r01, r02, r10, r11, r12, r20, r21, r22]'` | Rotates it about its own origin. The origin stays. |
+
+`infobim project --merge-federated` writes one IFC file for a scope of the federation and validates it against its schema and EXPRESS rules (`ifcopenshell.validate`, `express_rules=True`). A file that fails is deleted. The response `content.file` is the path relative to the project. A scope with no element fails.
+
+The scope is one of:
+
+```bash
+infobim project --merge-federated --guid <site-or-building-or-storey-or-space-GlobalId>
+infobim project --merge-federated --guid <GlobalId> --direct
+infobim project --merge-federated --direct
+infobim project --merge-federated --guid <GlobalId> --ifc-class IfcBeam
+infobim project --merge-federated --guid <GlobalId> --direct --ifc-class IfcBeam
+infobim project --merge-federated --direct --ifc-class IfcBeam
+```
+
+- `--guid` is every federated element under that spatial node.
+- `--guid` and `--direct` is only the elements whose last place is that node (a storey's elements that are in none of its spaces).
+- `--direct` with no `--guid` is the elements that are in no place.
+- `--ifc-class` keeps one IFC class. The class name is letters and digits.
+- `--guid` or `--direct` is required. The flags can be combined and are not repeated.
+
+The cache file is named `<place-or-unplaced>[-<IfcClass>][-direct].<signature>.ifc`. A later join of the same scope replaces that scope's file and leaves the files of other scopes.
+
+## IFC
+
+`infobim ifc --health [--ifc-model-path <model.ifc>]` checks each model the RO-Crate declares, or the one file named. It does not repair the model. Each check records why it failed. The checks are: model declared, writable and readable; IfcProject in sync with the project; units; geometric representation context; shape representation contexts; spatial structure (`IfcProject` → `IfcSite` → `IfcBuilding` → `IfcBuildingStorey`); object placements; then the schema and EXPRESS rules. The markdown report is written under `.__report__/payload/document/`, created when the project has no report dataset. The file name is the model path with `/` replaced by `__`, plus `.md`.
+
+| Command | What it does |
+|---|---|
+| `infobim ifc --guid <GlobalId> --inspect [--ifc-model-path <model.ifc>]` | One element: class, attributes (with bSDD labels), and the fields the facade allows. |
+| `infobim ifc --guid <GlobalId> --update <json\|csv\|key=value,…>` | Writes the editable facade fields (name, description, tag). An empty value clears the attribute. |
+| `infobim ifc --guid <GlobalId> --pset [<set name>]` | Property sets and quantity sets, with bSDD labels. |
+| `infobim ifc --guid <GlobalId> --pset <set> --update '<json or name=value>'` | Changes one set. An empty text removes a property. |
+| `infobim ifc --ifc-class <class> --describe [--schema IFC2X3\|IFC4\|IFC4X3]` | Attributes and applicable property/quantity sets from the schema and ifcopenshell templates. Schema defaults to `IFC4`. No project is required. |
+| `infobim ifc --guid <IfcProject GlobalId> --ifc-model-path .__infobim__ --units` | Unit fields of the IfcProject descriptor (`LENGTHUNIT` and the rest of `IfcUnitEnum` except `USERDEFINED`). |
+| `infobim ifc --guid <IfcProject GlobalId> --ifc-model-path .__infobim__ --units --update '<json>'` | Sets or clears those units in `ifc_project.ttl`. A symbol the unit type does not offer is refused. Derived units are left as they are. |
+| `infobim ifc --term "<term>" --point <drawing.dxf\|drawing.dwg> [--ifc-model-path <model.ifc>]` | Opens the drawing in the Qt 2D viewer, picks points, and creates elements of the kind the term names. Without `--ifc-model-path` they go into the project's model, named from the IfcProject GlobalId, created when it is missing. |
+
+The same `--guid` commands read and write the IfcProject when `--ifc-model-path` is `.__infobim__`. Changes go to `ifc_project.ttl`, not to an IFC file. A quantity set, or a property that is not a single value, is refused.
+
+## IDS validation
+
+IDS validation checks the IFC models of a project against the `.ids` requirement files in that project: the information a contract or an edital asks the models to carry. The check produces a validation report.
+
+In Coordination, the action is **Verify N model(s) with M IDS**, where N is the number of models and M is the number of IDS files.
+
+## bSDD
+
+Class, attribute, property and property-set labels come from the IFC 4.3 buildingSMART Data Dictionary packaged in brasidatacenter (`brasidatacenter.tool.adapter.ifc_terms`, directory `third_party/bsdd_ifc_4_3`). Languages are `en`, `pt-br` and `es-es`. A name the dictionary has not translated is omitted. Terms the dictionary does not name, and English names it splits mid-word, are taken from brasidatacenter's `ifc_terms.ttl` first.
+
+Those labels are returned by `project --federated`, `project --federate-new --list`, `project --federated-entities`, `ifc --describe`, `ifc --inspect` and `ifc --pset`.
+
+`infobim context --term <term> --inspect` is OntoBDC's ontology-dictionary lookup. `infobim context --entity <term> --describe` returns the published facade, or the IFC4 class definition, or a search of AECO kinds and IFC class names (`kind` is `facade`, `definition` or `search`). `infobim context --entity <term> --inspect` resolves an IFC class name to its IFC4 ifcOWL URI.
+
+## Disciplines
+
+Elements are classified into the 11 disciplines of the AECO taxonomy:
+
+| Discipline | Name |
+|---|---|
+| Architectural | Arquitetura |
+| Facade | Fachada |
+| Structural | Estrutura |
+| MEP | Instalações (MEP) |
+| Mechanical | Mecânica |
+| Electrical | Elétrica |
+| Plumbing | Hidráulica |
+| Lighting | Iluminação |
+| FireLifeSafety | Segurança contra incêndio |
+| Masterplan | Plano diretor |
+| Civil | Civil |
+
+Coordination lists the federated elements under these disciplines.
+
+## Classification
+
+`infobim context --kind --inspect` lists the AECO kinds whose elements can be listed: identifier, and the names and plurals in each language. `infobim project --kind <identifier> --list` returns the IFC elements that match that kind's bindings (IFC class, predefined type when the binding has one, and required properties such as `Pset_DoorCommon.FireRating`).
+
+`infobim drawing --view <sheet.dxf|sheet.dwg>` finds the views on a sheet and classifies each one as a plan, section, elevation or detail from its title, labels and markers. A view none of the rules recognise stays unclassified. A DWG is converted to DXF by the Node script first. When the DXF already exists:
+
+```bash
+infobim drawing --view <sheet.dwg> --dxf <converted.dxf>
+```
+
+Federating one layout:
+
+```bash
+infobim drawing --view <sheet.dxf> --federate-view "<title>" --storey <storey-GlobalId> --layout <Model-or-sheet-name> --regions '<json>'
+```
+
+`--regions` is a JSON array of `{minX, minY, maxX, maxY}`. A sheet viewport also needs `paperPerModel`. A DWG is federated from the DXF it was converted into (`--view` plus `--dxf`, with the same federate flags).
+
+## Annotations, comments, 2D
+
+`infobim annotate` is OntoBDC's annotation commands, with `--global-id` as the project selector. Annotations are stored by `AnnotationCsvRepository`.
+
+```bash
+infobim annotate --list [--type <type>] [--open]
+infobim annotate --export excel --type <type> [--only <id>|<id>…] [--output <file>] [--language en|pt-br|es-es]
+```
+
+`--only` is global ids separated by `|`. `--language` defaults to `en`. Point creation opens the Qt viewer on a DXF of the project; the arguments are OntoBDC's point-creation command. The other annotate commands (create, update, clear, delete geometry, move, restore, shape, style, view) are the OntoBDC ones, with `--global-id` in place of `--container`.
+
+```bash
+infobim comment --guid <id> --create "<text>" [--author <name>] [--reply-to <comment-id>]
+```
+
+`--list`, `--update` and `--delete` are the matching OntoBDC comment commands. An IFC element that no dataset keeps has its thread in `.__infobim__/payload/triple/comment_<GlobalId>.ttl`.
+
+`infobim dev` forwards to the `ontobdc-dev` tools, with the test repository name `infobim`.
 
 ## Source layout
 
 ```text
 src/infobim/
-├── cli/        entry point, init, --version, the welcome screen
-├── project/    project lifecycle: create, list, inspect, health, refresh, update, attach, delete
-├── ifc/        IFC elements: creation from points, IFC model bootstrap
-├── drawing/    drawings: DXF reading, DWG → DXF through a Node script
-├── context/    the ontology dictionary command
-├── 2d/, _2d/   the 2D viewer (optional PySide6 extra) and its proxy
-├── _3d/        the 3D viewer (optional PySide6 extra)
-├── dev/        proxy to the ontobdc-dev tools
-└── shared/     configuration shared by the components
-legacy/         earlier implementation and its test suite, kept for reference; not packaged
+├── cli/        init, serve, version, welcome
+├── project/    project, federation, merge
+├── ifc/        elements, health, property sets, units
+├── drawing/    view discovery, DWG to DXF (drawing/node)
+├── context/    term, entity and kind lookup
+├── annotate/   annotation commands and CSV store
+├── comment/    comments, including on IFC elements
+├── _2d/        Qt DXF viewer (package infobim[2d])
+├── 2d/         proxy so the loader sees the component name "2d"
+├── _3d/        Qt Quick 3D IFC viewer (package infobim[3d])
+├── run/        infobim run --fsm
+├── dev/        proxy to ontobdc-dev
+└── shared/
+legacy/         earlier code, not installed
+test/           pytest suite (testpaths in pyproject.toml)
 ```
 
-Each component follows OntoBDC's plugin layout: `plugin/command/`,
-`plugin/parameter/`, `plugin/check/` (with a `check.py` and its `hotfix.py`),
-`plugin/capability/`, `plugin/machine/` (state machines in YAML), `adapter/` and
-`domain/`. The CLI discovers commands from these folders.
+Commands are discovered under `infobim/<component>/plugin/command`. The installed package is `src/infobim` only. `legacy/` is not on that path. The offline IFCX HTML viewer under `legacy/_3d/asset` is described in that directory's README. The 3D viewer this package opens is `src/infobim/_3d`.
 
 ## Tests
 
-Tests run through the `ontobdc-dev` tools:
+From this repository, with pytest, InfoBIM, OntoBDC and brasidatacenter installed:
 
 ```bash
-infobim dev test          # the InfoBIM test suite
-infobim dev test --e2e    # the end-to-end tests, which run the real infobim executable
+PYTHONPATH="$PWD/src:$PWD" python -m pytest -q test/e2e
+PYTHONPATH="$PWD/src:$PWD" python -m pytest -q test/unit
 ```
 
-The previous end-to-end suite now lives under `legacy/test/` with the earlier
-implementation. The active suite under `test/` is being rebuilt.
-
-## Professional support
-
-Rolling InfoBIM out across an engineering firm? Implementation and support are available: [elias@brasidata.com](mailto:elias@brasidata.com).
-
-## Cite
-
-Magalhães da Paixão Junior, E., & de Mattos Nascimento, D. L. (2026). *InfoBIM* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.22857431
-
-## License
-
-Apache License 2.0.
+End-to-end tests run the `infobim` executable in a subprocess with `--json`. See `test/e2e/README.md` and `test/e2e/annotate/README.md`.

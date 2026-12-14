@@ -16,7 +16,7 @@ _PROJECT_ATTRIBUTE_MAP: Dict[str, str] = {
     "globalId_IfcRoot": "GlobalId",
     "name_IfcRoot": "Name",
     "description_IfcRoot": "Description",
-    "objectType_IfcObject": "ObjectType",
+    "objectType_IfcContext": "ObjectType",
     "longName_IfcContext": "LongName",
     "phase_IfcContext": "Phase",
 }

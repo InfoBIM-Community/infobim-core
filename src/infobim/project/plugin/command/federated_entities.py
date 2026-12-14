@@ -10,6 +10,7 @@ from ontobdc.container.adapter.entity_facade import EntityFacadeLocator
 from infobim.ifc.adapter.element import IfcElementEntity
 from infobim.ifc.adapter.element_classes import IfcElementClasses
 from infobim.ifc.adapter.element_index import IfcElementIndex
+from infobim.ifc.adapter.element_property_sets import IfcElementPropertySets
 from infobim.ifc.adapter.term_labels import IfcTermLabels
 from infobim.project.adapter.contract import ProjectGuard
 
@@ -110,6 +111,7 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
 
         schema: str = ""
         values: List[Dict[str, str]] = []
+        set_fields: List[List[Dict[str, Any]]] = []
         for entry in sorted(entries, key=lambda item: item["guid"]):
             model: Any = ifcopenshell.open(str(project_path / entry["file"]))
             schema = str(model.schema)
@@ -119,6 +121,19 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
                 "name": str(element.Name or ""),
                 "tag": str(getattr(element, "Tag", None) or ""),
             })
+            set_fields.append([
+                {
+                    "name": prop["name"],
+                    "labels": prop["labels"],
+                    "group": property_set["name"],
+                    "groupLabels": property_set["labels"],
+                    "editable": True,
+                    "values": prop["values"],
+                }
+                for property_set in IfcElementPropertySets.read(element)
+                for prop in property_set["properties"]
+                if prop["values"]
+            ])
         if not entries:
             # No file of the class says the schema: it is the one the project declares, and the class must be one an element can be made of in it.
             schema = IfcElementClasses.schema_of(project_path)
@@ -143,11 +158,11 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
                         "values": [value[name]] if value[name] else [],
                     }
                     for name, editable in self.FIELDS.items()
-                ],
+                ] + extra,
             }
-            for value in values
+            for value, extra in zip(values, set_fields)
         ]
-        group: Dict[str, Any] = {"id": f"{self.GROUP_PREFIX}{ifc_class}", "title": ifc_class, "entityTypes": [IfcElementEntity.TYPE], "labels": IfcTermLabels.of_kind("class", ifc_class), "items": items, "addable": True}
+        group: Dict[str, Any] = {"id": f"{self.GROUP_PREFIX}{ifc_class}", "title": ifc_class, "entityTypes": [IfcElementEntity.TYPE], "labels": IfcTermLabels.of_kind("class", ifc_class), "items": items, "addable": True, "addableColumns": True}
 
         return CommandResponse(
             title="Federated Entities",

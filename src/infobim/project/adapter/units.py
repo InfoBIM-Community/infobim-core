@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 from typing import Any, ClassVar, Dict, List, Optional, Set, Tuple
 
-from rdflib import Graph, Literal, Namespace, URIRef
+from rdflib import BNode, Graph, Literal, Namespace, URIRef
 from rdflib.namespace import RDF
 
 from infobim.project.domain.model.contract import ProjectContract
@@ -143,6 +143,67 @@ class ProjectUnits:
         cls.descriptor_path(project_path).write_bytes(graph.serialize(format="turtle", encoding="utf-8"))
 
         return copied
+
+    @classmethod
+    def assign(cls, project_path: Path, units: Dict[str, Optional[Any]]) -> None:
+        """
+        Give the IfcProject, for each unit type of the dictionary, the unit it names in place of the one the project has of the type, or none
+        when the unit is None: the unit is an IFC unit (an IfcSIUnit or an IfcConversionBasedUnit) written with everything it holds. The units of
+        the other types, and everything else the descriptor says, are left as they are, and the descriptor is replaced whole, so it is never left
+        half written. What a unit that was taken out held, and nothing else names, is taken out with it.
+
+        Raises:
+            FileNotFoundError: the project has no IfcProject descriptor.
+            LookupError: the descriptor does not declare exactly one IfcProject, or declares more than one unit assignment for it.
+            ValueError: a unit of the descriptor, or the one given, is of a class this does not write.
+        """
+        graph, subject, namespace = cls.read(project_path)
+        units_property: URIRef = URIRef(f"{namespace}{cls.UNITS_PROPERTY}")
+        released: List[Any] = []
+        existing: List[Any] = list(graph.objects(subject, URIRef(f"{namespace}{cls.ASSIGNMENT_PROPERTY}")))
+        if len(existing) > 1:
+            raise LookupError(f"The IfcProject {subject} declares {len(existing)} unit assignments, and it has one.")
+        if existing:
+            for node in list(graph.objects(existing[0], units_property)):
+                kind, unit_type, _ = cls._key_of_node(graph, node, namespace)
+                if kind == cls.NAMED and unit_type in units:
+                    graph.remove((existing[0], units_property, node))
+                    released.append(node)
+
+        for unit in units.values():
+            if unit is not None:
+                graph.add((cls._assignment(graph, subject, namespace), units_property, cls._add(graph, namespace, subject, unit)))
+
+        # What a unit held is let go only after the new ones are written: a unit the old one held (the SI unit a conversion is a multiple of) may be one the new one holds too.
+        for node in released:
+            cls._release(graph, subject, node)
+
+        cls.write(project_path, graph, namespace)
+
+    @classmethod
+    def write(cls, project_path: Path, graph: Graph, namespace: str) -> None:
+        """Replace the descriptor of the project by the graph, whole: it is written beside it first, so it is never left half written."""
+        graph.bind("ifcowl", Namespace(namespace), replace=True)
+        graph.bind("express", Namespace(f"{cls.EXPRESS_DOUBLE.rsplit('#', 1)[0]}#"), replace=True)
+        file: Path = cls.descriptor_path(project_path)
+        temporary: Path = file.with_name(f"{file.name}.tmp")
+        temporary.write_bytes(graph.serialize(format="turtle", encoding="utf-8"))
+        temporary.replace(file)
+
+    @classmethod
+    def _release(cls, graph: Graph, project: URIRef, node: Any) -> None:
+        """Take a unit out of the graph, with what it holds that nothing else names, when nothing names it: the units are made of nodes under the project and of blank nodes."""
+        pending: List[Any] = [node]
+        while pending:
+            current: Any = pending.pop()
+            if any(True for _ in graph.subject_predicates(current)):
+                continue
+            held: List[Any] = [
+                value for value in graph.objects(current)
+                if isinstance(value, BNode) or (isinstance(value, URIRef) and str(value).startswith(f"{project}/unit/"))
+            ]
+            graph.remove((current, None, None))
+            pending.extend(held)
 
     @classmethod
     def _assignment(cls, graph: Graph, subject: URIRef, namespace: str) -> URIRef:

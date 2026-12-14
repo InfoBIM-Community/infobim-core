@@ -4,8 +4,8 @@ statechart:
     en: "InfoBIM IFC Node Merge"
     pt-br: "Junção de Nó IFC do InfoBIM"
   description:
-    en: "Statechart for joining the federated elements under a node of the spatial hierarchy of an InfoBIM project in one IFC file."
-    pt-br: "Statechart para juntar em um arquivo IFC os elementos federalizados abaixo de um nó da hierarquia espacial de um projeto do InfoBIM."
+    en: "Statechart for joining the federated elements of a part of the federation of an InfoBIM project in one IFC file: those under a node of its spatial hierarchy, those the node is the last place of, or those that are in no place, only of one IFC class when it is asked."
+    pt-br: "Statechart para juntar em um arquivo IFC os elementos federalizados de uma parte da federação de um projeto do InfoBIM: os abaixo de um nó da hierarquia espacial, os que o nó é o último lugar, ou os que não estão em nenhum lugar, só de uma classe IFC quando ela é pedida."
 
   root state:
     name: standard_ifc_node_merge
@@ -45,8 +45,8 @@ statechart:
           en: "Federated Node Found"
           pt-br: "Nó Federado Encontrado"
         description:
-          en: "The node is in the hierarchy of the federation and has federated elements under it, each with its file."
-          pt-br: "O nó está na hierarquia da federação e tem elementos federalizados abaixo dele, cada um com o seu arquivo."
+          en: "The federation has federated elements of what is to be joined, each with its file."
+          pt-br: "A federação tem elementos federalizados do que deve ser juntado, cada um com o seu arquivo."
         transitions:
           - target: ifc_merge_signed
             guard: handler.can_transit_to(to_state = IfcNodeMergeProcessStatePort.IFC_MERGE_SIGNED)
@@ -73,8 +73,8 @@ statechart:
           en: "IFC Federated Merged"
           pt-br: "IFC Federado Juntado"
         description:
-          en: "The files of the elements under the node were joined in a new IFC file, unless the cache already had the join."
-          pt-br: "Os arquivos dos elementos abaixo do nó foram juntados em um novo arquivo IFC, a não ser que o cache já tivesse a junção."
+          en: "The files of the elements found were joined in a new IFC file, unless the cache already had the join."
+          pt-br: "Os arquivos dos elementos encontrados foram juntados em um novo arquivo IFC, a não ser que o cache já tivesse a junção."
         transitions:
           - target: ifc_merged_validated
             guard: handler.can_transit_to(to_state = IfcNodeMergeProcessStatePort.IFC_MERGED_VALIDATED)

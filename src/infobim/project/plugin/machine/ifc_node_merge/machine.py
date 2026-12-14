@@ -16,12 +16,14 @@ from infobim.project.plugin.machine.ifc_node_merge.port import (
     IfcNodeMergeProcessStatePort,
     IfcNodeMergeStateTransitionHandlerPort,
 )
+from infobim.project.plugin.machine.ifc_node_merge.scope import IfcNodeMergeScope
 from infobim.project.plugin.machine.ifc_node_merge.state import IfcNodeMergeProcessState
 
 
 class IfcNodeMergeStateTransitionHandler(IfcNodeMergeStateTransitionHandlerPort):
     """
-    Drives the joining of the federated elements under a node of a project.
+    Drives the joining of the federated elements of a scope of a project: those under a node of its spatial hierarchy, those the node
+    is the last place of, or those that are in no place, with only the ones of one IFC class when it is asked (``IfcNodeMergeScope``).
 
     Nothing of the federation is kept between runs, so the machine always
     starts from the beginning and a state is reached only by having just
@@ -96,7 +98,7 @@ class IfcNodeMergeStateTransitionHandler(IfcNodeMergeStateTransitionHandlerPort)
         worker.work()
 
         merged_file: str = str(RequiredParameter.of(self._context, "merged_ifc_path"))
-        node_guid: str = str(RequiredParameter.of(self._context, "ifc_node_guid"))
+        scope: IfcNodeMergeScope = IfcNodeMergeScope.of(self._context)
         elements: Any = self._context.get_parameter_value("federated_node_elements")
         if not isinstance(elements, list):
             raise ValueError("The state that finds the node did not say which elements are under it.")
@@ -113,9 +115,16 @@ class IfcNodeMergeStateTransitionHandler(IfcNodeMergeStateTransitionHandlerPort)
         return CommandResponse(
             title="Federated Elements Joined",
             description=(
-                f"The join of {len(elements)} federated elements under {node_guid} was already in {relative}."
+                f"The join of the {len(elements)} {scope.describe()} was already in {relative}."
                 if cached is True
-                else f"Joined {len(elements)} federated elements under {node_guid} in {relative}."
+                else f"Joined the {len(elements)} {scope.describe()} in {relative}."
             ),
-            content={"node": node_guid, "file": relative, "elements": elements, "cached": cached is True},
+            content={
+                "node": scope.node,
+                "ifc_class": scope.ifc_class,
+                "direct": scope.direct,
+                "file": relative,
+                "elements": elements,
+                "cached": cached is True,
+            },
         )

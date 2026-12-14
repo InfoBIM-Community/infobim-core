@@ -17,6 +17,8 @@ class IfcElementAttributes:
 
     #: The attributes the fields of every element already show, by the field of the facade of IfcElement.
     SHOWN: ClassVar[Set[str]] = {"GlobalId", "Name", "Description", "ObjectType", "Tag"}
+    #: The attributes the fields of the IfcProject already show, by the field of the facade of IfcProject: its ObjectType is an attribute like the others.
+    SHOWN_OF_PROJECT: ClassVar[Set[str]] = {"GlobalId", "Name", "Description"}
 
     @classmethod
     def fields(cls, element: Any) -> List[Dict[str, Any]]:
@@ -79,8 +81,13 @@ class IfcElementAttributes:
         return {
             attribute.name(): attribute
             for index, attribute in enumerate(declaration.all_attributes())
-            if attribute.name() not in cls.SHOWN and not derived[index] and cls._is_primitive(attribute.type_of_attribute())
+            if attribute.name() not in cls._shown(element) and not derived[index] and cls._is_primitive(attribute.type_of_attribute())
         }
+
+    @classmethod
+    def _shown(cls, element: Any) -> Set[str]:
+        """The attributes the fields of the facade of the class of the element already show."""
+        return cls.SHOWN_OF_PROJECT if element.is_a("IfcProject") else cls.SHOWN
 
     @classmethod
     def _options(cls, kind: Any) -> List[str]:
