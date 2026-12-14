@@ -1,0 +1,50 @@
+statechart:
+  name: StandardInfoBIMIfcModelFederate
+  label:
+    en: "InfoBIM IFC Model Federate"
+    pt-br: "Federação de Modelo IFC do InfoBIM"
+  description:
+    en: "Statechart for federating every IfcElement of an IFC model of a project, one after the other."
+    pt-br: "Statechart para federar todo IfcElement de um modelo IFC de um projeto, um depois do outro."
+
+  root state:
+    name: standard_ifc_model_federate
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the elements of the model are looked for."
+          pt-br: "Estado inicial antes de os elementos do modelo serem procurados."
+        transitions:
+          - target: ifc_model_elements_found
+            guard: handler.can_transit_to(to_state = IfcModelFederateProcessStatePort.IFC_MODEL_ELEMENTS_FOUND)
+            action: handler.perform_state_transition(to_state = IfcModelFederateProcessStatePort.IFC_MODEL_ELEMENTS_FOUND)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcModelFederateProcessStatePort.UNDEFINED, to_state = IfcModelFederateProcessStatePort.IFC_MODEL_ELEMENTS_FOUND)
+
+      - name: ifc_model_elements_found
+        label:
+          en: "IFC Model Elements Found"
+          pt-br: "Elementos do Modelo IFC Encontrados"
+        description:
+          en: "The IfcElement instances of the model are known."
+          pt-br: "As instâncias de IfcElement do modelo são conhecidas."
+        transitions:
+          - target: ifc_model_federated
+            guard: handler.can_transit_to(to_state = IfcModelFederateProcessStatePort.IFC_MODEL_FEDERATED)
+            action: handler.perform_state_transition(to_state = IfcModelFederateProcessStatePort.IFC_MODEL_FEDERATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcModelFederateProcessStatePort.IFC_MODEL_ELEMENTS_FOUND, to_state = IfcModelFederateProcessStatePort.IFC_MODEL_FEDERATED)
+
+      - name: ifc_model_federated
+        label:
+          en: "IFC Model Federated"
+          pt-br: "Modelo IFC Federado"
+        description:
+          en: "Every IfcElement of the model was federated."
+          pt-br: "Todo IfcElement do modelo foi federado."
+        type: final

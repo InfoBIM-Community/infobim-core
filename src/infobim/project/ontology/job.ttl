@@ -1,0 +1,51 @@
+@prefix : <https://github.com/EliasMPJunior/infobim-wip/src/infobim/project/ontology/job.ttl#> .
+@prefix code: <http://datacenter.app.br/ontology/tool/ontobdc/core/code.ttl#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix obdc: <http://datacenter.app.br/ontology/tool/ontobdc/core/ns.ttl#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix pko: <https://w3id.org/pko#> .
+@prefix pplan: <http://purl.org/net/p-plan#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<https://github.com/EliasMPJunior/infobim-wip/src/infobim/project/ontology/job.ttl>
+    rdf:type owl:Ontology ;
+    owl:imports
+        <http://datacenter.app.br/ontology/tool/ontobdc/core/ns.ttl> ,
+        <http://datacenter.app.br/ontology/tool/ontobdc/core/code.ttl> ;
+    rdfs:label "InfoBIM Project Job Individuals"@en ,
+        "Indivíduos de Job de Projeto do InfoBIM"@pt-br ;
+    dcterms:description
+        "The procedures of InfoBIM that the jobs of OntoBDC execute."@en ,
+        "Os procedimentos do InfoBIM que os jobs do OntoBDC executam."@pt-br .
+
+#################################################################
+# Procedure: federate an IFC model
+#################################################################
+#
+# It executes a finite-state machine that exists as code in infobim-wip; the procedure target is the id of
+# that machine, in the pattern of the ids of the capabilities. The container the job runs on is the project, and
+# it has to list `infobim` in `machine_packages` of its config.yaml, or the job cannot find the machine.
+#
+
+:FederateIfcModel
+    rdf:type obdc:Procedure ;
+    dcterms:identifier "federate_ifc_model" ;
+    rdfs:label "Federate an IFC model"@en ,
+        "Federar um modelo IFC"@pt-br ;
+    dcterms:description
+        "Federate every IfcElement of an IFC model of the project, one after the other, given in the parameter --ifc-model-path."@en ,
+        "Federar todo IfcElement de um modelo IFC do projeto, um depois do outro, dado no parâmetro --ifc-model-path."@pt-br ;
+    pko:hasProcedureType code:FiniteStateMachine ;
+    pko:hasProcedureTarget "org.infobim.project.plugin.machine.ifc_model_federate" ;
+    obdc:hasRequiredInputVar :IfcModelPathVariable .
+
+# The parameter the job is created with: --ifc-model-path. Without it, the job is not created.
+:IfcModelPathVariable
+    rdf:type pplan:Variable ;
+    dcterms:identifier "ifc_model_path" ;
+    rdfs:label "IFC model"@en ,
+        "Modelo IFC"@pt-br ;
+    dcterms:description
+        "The IFC model to federate, given as its path in the project or relative to it."@en ,
+        "O modelo IFC a federar, dado como o caminho dele no projeto ou relativo a ele."@pt-br .

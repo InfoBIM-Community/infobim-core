@@ -219,7 +219,7 @@ Coordination lists the federated elements under these disciplines.
 
 ## Classification
 
-`infobim context --kind --inspect` lists the AECO kinds whose elements can be listed: identifier, and the names and plurals in each language. `infobim project --kind <identifier> --list` returns the IFC elements that match that kind's bindings (IFC class, predefined type when the binding has one, and required properties such as `Pset_DoorCommon.FireRating`).
+`infobim context --kind --inspect` lists the AECO kinds whose elements can be listed: identifier, and the names and plurals in each language. `infobim project --kind <identifier> --list` returns the IFC elements that match a criterion the kind's binding states: a predefined type, a material name (`requiresIfcMaterial`, matched to the IfcMaterial of the element's material associations), or a property with an expected value or a list of forbidden values (`ifcPropertyCriterion`). A kind with no criterion of its own is not guessed: the command warns with how many elements of the bound IFC class the model has, and lists none.
 
 `infobim drawing --view <sheet.dxf|sheet.dwg>` finds the views on a sheet and classifies each one as a plan, section, elevation or detail from its title, labels and markers. A view none of the rules recognise stays unclassified. A DWG is converted to DXF by the Node script first. When the DXF already exists:
 
