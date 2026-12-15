@@ -19,6 +19,9 @@ from ontobdc.shared.domain.port.capability import CapabilityPort
 from infobim.project.plugin.capability.transformation.days_cataloged import (
     ProjectDaysCatalogedCapability,
 )
+from infobim.project.plugin.capability.transformation.days_links_pruned import (
+    ProjectDaysLinksPrunedCapability,
+)
 from infobim.project.plugin.machine.project_refresh.port import (
     ProjectRefreshProcessStatePort,
     ProjectRefreshStateEvaluatorPort,
@@ -70,6 +73,11 @@ class ProjectRefreshStateEvaluatorAdapter(ProjectRefreshStateEvaluatorPort):
             return reached_state
 
         reached_state = ProjectRefreshProcessState.IFC_PROJECT_REFRESHED
+
+        if not ProjectDaysLinksPrunedCapability.is_pruned(context):
+            return reached_state
+
+        reached_state = ProjectRefreshProcessState.DAYS_LINKS_PRUNED
 
         if not ProjectDaysCatalogedCapability.is_cataloged(context):
             return reached_state

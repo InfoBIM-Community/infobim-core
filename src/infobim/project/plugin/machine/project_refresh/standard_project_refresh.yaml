@@ -54,11 +54,25 @@ statechart:
           en: "The IfcProject declaration and its schema-specific ifcOWL type are re-derived from the IFC files that currently live in the refreshed container."
           pt-br: "A declaração de IfcProject e seu tipo ifcOWL específico de schema são re-derivados a partir dos arquivos IFC que atualmente vivem no container refrescado."
         transitions:
+          - target: days_links_pruned
+            guard: handler.can_transit_to(to_state = ProjectRefreshProcessStatePort.DAYS_LINKS_PRUNED)
+            action: handler.perform_state_transition(to_state = ProjectRefreshProcessStatePort.DAYS_LINKS_PRUNED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ProjectRefreshProcessStatePort.IFC_PROJECT_REFRESHED, to_state = ProjectRefreshProcessStatePort.DAYS_LINKS_PRUNED)
+
+      - name: days_links_pruned
+        label:
+          en: "Days Links Pruned"
+          pt-br: "Links dos Dias Podados"
+        description:
+          en: "No day relates a document that is no longer active: every related document of a day is a file the RO-Crate of the project still records."
+          pt-br: "Nenhum dia relaciona um documento que deixou de estar ativo: cada documento relacionado de um dia é um arquivo que o RO-Crate do projeto ainda registra."
+        transitions:
           - target: days_cataloged
             guard: handler.can_transit_to(to_state = ProjectRefreshProcessStatePort.DAYS_CATALOGED)
             action: handler.perform_state_transition(to_state = ProjectRefreshProcessStatePort.DAYS_CATALOGED)
             contract:
-              - after: handler.validate_state_transition(from_state = ProjectRefreshProcessStatePort.IFC_PROJECT_REFRESHED, to_state = ProjectRefreshProcessStatePort.DAYS_CATALOGED)
+              - after: handler.validate_state_transition(from_state = ProjectRefreshProcessStatePort.DAYS_LINKS_PRUNED, to_state = ProjectRefreshProcessStatePort.DAYS_CATALOGED)
 
       - name: days_cataloged
         label:
