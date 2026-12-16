@@ -99,12 +99,28 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
         The group of the federated elements of the class, one entity for each element, with the fields named by the facade.
 
         Raises:
+            LookupError: see ``group_of``.
+        """
+        project_path: Path = Path(str(self._request.context.get_parameter_value(self.PROJECT_PATH_KEY))).expanduser().resolve()
+        ifc_class: str = str(self._request.context.get_parameter_value(self.CLASS_KEY))
+        group: Dict[str, Any] = self.group_of(project_path, ifc_class)
+
+        return CommandResponse(
+            title="Federated Entities",
+            description=f"The class {ifc_class} has {len(group['items'])} federated element(s) in «{project_path.name}».",
+            content={"group": group},
+        )
+
+    @staticmethod
+    def group_of(project_path: Path, ifc_class: str) -> Dict[str, Any]:
+        """
+        The group of the federated elements of the class, one entity for each element, with the fields named by the facade.
+
+        Raises:
             LookupError: the federation has no element of the class, and the class is not one an element can be made of in the schema of the project; or the facade has no field of a column.
         """
         import ifcopenshell
 
-        project_path: Path = Path(str(self._request.context.get_parameter_value(self.PROJECT_PATH_KEY))).expanduser().resolve()
-        ifc_class: str = str(self._request.context.get_parameter_value(self.CLASS_KEY))
         entries: List[Dict[str, Any]] = [
             entry for entry in IfcElementIndex.read(project_path) if entry["ifc_class"] == ifc_class and entry["layout"] is None
         ]
@@ -142,7 +158,7 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
         element_iri: str = IfcElementEntity.ELEMENT_IRIS["IFC4X3" if schema.upper().startswith("IFC4X3") else "IFC4"]
         facade: Any = EntityFacadeLocator.of(element_iri)
         facade_fields: Dict[str, Any] = {field.identifier: field for field in facade.fields}
-        missing: List[str] = [name for name in self.FIELDS if name not in facade_fields]
+        missing: List[str] = [name for name in ProjectFederatedEntitiesCommand.FIELDS if name not in facade_fields]
         if missing:
             raise LookupError(f"The facade of IfcElement has no field {', '.join(missing)}.")
         items: List[Dict[str, Any]] = [
@@ -157,18 +173,14 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
                         "editable": editable,
                         "values": [value[name]] if value[name] else [],
                     }
-                    for name, editable in self.FIELDS.items()
+                    for name, editable in ProjectFederatedEntitiesCommand.FIELDS.items()
                 ] + extra,
             }
             for value, extra in zip(values, set_fields)
         ]
-        group: Dict[str, Any] = {"id": f"{self.GROUP_PREFIX}{ifc_class}", "title": ifc_class, "entityTypes": [IfcElementEntity.TYPE], "labels": IfcTermLabels.of_kind("class", ifc_class), "items": items, "addable": True, "addableColumns": True}
+        group: Dict[str, Any] = {"id": f"{ProjectFederatedEntitiesCommand.GROUP_PREFIX}{ifc_class}", "title": ifc_class, "entityTypes": [IfcElementEntity.TYPE], "labels": IfcTermLabels.of_kind("class", ifc_class), "items": items, "addable": True, "addableColumns": True}
 
-        return CommandResponse(
-            title="Federated Entities",
-            description=f"The class {ifc_class} has {len(items)} federated element(s) in «{project_path.name}».",
-            content={"group": group},
-        )
+        return group
 
     @staticmethod
     def _matches(scoped_args: List[str]) -> bool:

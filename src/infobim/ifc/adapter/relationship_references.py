@@ -46,6 +46,8 @@ class RelationSpec:
     reuse_project: bool = False
     #: Only the relationships whose other side is of this class (or a subclass) are kept; empty keeps all of them.
     other_class: str = ""
+    #: The stand-in for the other side is contained in the stand-in of the spatial structure element the original is in, so that the copy is where the other side is (an opening is where the element it voids is).
+    locate: bool = False
 
 
 @dataclass(frozen=True)
@@ -104,6 +106,9 @@ class IfcRelationReferences:
             if spec.other_class and not all(other.is_a(spec.other_class) for other in others):
                 continue
             stand_ins: List[Any] = [cls._other(model, element, other, origin, spec) for other in others]
+            if spec.locate:
+                for other, stand_in in zip(others, stand_ins):
+                    IfcStandIn.contain(model, stand_in, element, other, origin)
             values: Dict[str, Any] = _scalars(model, relation, (spec.self_attribute, spec.other_attribute))
             values["GlobalId"] = _guid(spec.relation, str(relation.GlobalId), str(element.GlobalId))
             values[spec.self_attribute] = [copy] if spec.self_many else copy
@@ -176,7 +181,7 @@ RELATIONSHIP_STATES: Tuple[RelationshipState, ...] = (
     )),
     RelationshipState("voids", objects=(
         RelationSpec("IfcRelVoidsElement", "HasOpenings", "RelatingBuildingElement", "RelatedOpeningElement", False, False, True),
-        RelationSpec("IfcRelVoidsElement", "VoidsElements", "RelatedOpeningElement", "RelatingBuildingElement", False, False),
+        RelationSpec("IfcRelVoidsElement", "VoidsElements", "RelatedOpeningElement", "RelatingBuildingElement", False, False, locate=True),
     )),
     RelationshipState("fills", objects=(
         RelationSpec("IfcRelFillsElement", "FillsVoids", "RelatedBuildingElement", "RelatingOpeningElement", False, False, True),

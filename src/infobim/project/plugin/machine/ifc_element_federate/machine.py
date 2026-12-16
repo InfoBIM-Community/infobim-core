@@ -12,6 +12,7 @@ from ontobdc.shared.adapter.statechart import StatechartLocator
 from ontobdc.shared.adapter.worker import StateWorkerAdapter
 from ontobdc.shared.domain.port.capability import CapabilityPort
 
+from infobim.ifc.adapter.readonly_model import IfcReadonlyModel
 from infobim.ifc.adapter.relationship_references import RELATIONSHIP_STATES
 from infobim.project.plugin.machine.ifc_element_federate.port import (
     IfcElementFederateProcessStatePort,
@@ -84,6 +85,10 @@ class IfcElementFederateStateTransitionHandler(IfcElementFederateStateTransition
         self._active_state = state
 
     def execute(self) -> CommandResponse:
+        with IfcReadonlyModel.reading():
+            return self._execute()
+
+    def _execute(self) -> CommandResponse:
         worker: StateWorkerAdapter = StateWorkerAdapter(
             state_adapter=IfcElementFederateProcessState,
             state_context_name=self.STATE_CONTEXT_NAME,

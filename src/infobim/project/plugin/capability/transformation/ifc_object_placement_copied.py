@@ -7,6 +7,7 @@ from ontobdc.shared.adapter.parameter import RequiredParameter
 from ontobdc.shared.domain.model.capability import CapabilityMetadata
 
 from infobim.ifc.adapter.element_reference import IfcElementReferenceCopy
+from infobim.ifc.adapter.readonly_model import IfcReadonlyModel
 from infobim.project.plugin.machine.ifc_element_federate.state import IfcElementFederateProcessState
 
 
@@ -52,7 +53,7 @@ class IfcObjectPlacementCopiedCapability(TransactionCapability):
         guid: str = str(RequiredParameter.of(context, "ifc_element_guid"))
         federated_path: Path = Path(str(RequiredParameter.of(context, "federated_ifc_path")))
 
-        source: Any = ifcopenshell.open(str(source_path))
+        source: Any = IfcReadonlyModel.open(source_path)
         element: Any = source.by_guid(guid)
         if element.ObjectPlacement is None and element.Representation is not None and any(
             representation.is_a("IfcShapeRepresentation") for representation in element.Representation.Representations

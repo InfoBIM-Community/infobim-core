@@ -140,6 +140,7 @@ Federated elements are indexed in `.__infobim__/payload/triple/federated_element
 | `infobim project --federate-new --list` | IFC classes an element can be created as: non-abstract subclasses of `IfcElement` in the project's schema, with bSDD labels. |
 | `infobim project --federate-new --ifc-class <IfcClass>` | New element in the federation, with no place in the spatial hierarchy. |
 | `infobim project --federated-entities --ifc-class <IfcClass>` | Those elements as a group `federated:<IfcClass>`, with property values and `addableColumns`. |
+| `infobim project --federated-export --ifc-class <IfcClass> --language <tag>` | Those elements as an Excel workbook in the cache of the project; the answer has its `relative_path`. |
 | `infobim project --federated-columns --ifc-class <IfcClass>` | Property sets that can be added as columns of that table. |
 | `infobim project --delete-federated --guid <GlobalId>` | Removes the element from the index and deletes its federated file. |
 | `infobim project --guid <GlobalId> --by '[x, y, z]'` | Moves it in the federated file, in metres, in world axes. The orientation stays. |

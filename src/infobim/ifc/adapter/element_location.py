@@ -9,7 +9,8 @@ class IfcElementLocation:
     the stand-in of the one that decomposes it, up to the IfcProject (see ``IfcStandIn``); each stand-in names what it stands
     in for by the reference it carries (its Identification is the GlobalId, and its Name the name), which is the storey of the
     federation once the storeys are normalized. The levels that are not of these four (a facility, say) are walked through and not
-    told; a level the copy is not in is None.
+    told; a level the copy is not in is None. An opening is contained in no spatial structure element: it is where the element it voids is,
+    which the stand-in for that element says by the one that contains it (see ``IfcStandIn.contain``).
     """
 
     LEVELS: ClassVar[Dict[str, str]] = {"IfcSite": "site", "IfcBuilding": "building", "IfcBuildingStorey": "storey", "IfcSpace": "space"}
@@ -18,6 +19,11 @@ class IfcElementLocation:
     def of(cls, element: Any) -> Dict[str, Optional[Dict[str, Optional[str]]]]:
         places: Dict[str, Optional[Dict[str, Optional[str]]]] = {level: None for level in cls.LEVELS.values()}
         containers: List[Any] = [relation.RelatingStructure for relation in (element.ContainedInStructure or [])]
+        if not containers:
+            voided: List[Any] = [relation.RelatingBuildingElement for relation in (getattr(element, "VoidsElements", None) or [])]
+            if len(voided) > 1:
+                raise ValueError(f"The {element.is_a()} {element.GlobalId} voids {len(voided)} elements, and it voids one.")
+            containers = [relation.RelatingStructure for relation in (voided[0].ContainedInStructure or [])] if voided else []
         if len(containers) > 1:
             raise ValueError(f"The {element.is_a()} {element.GlobalId} is contained in {len(containers)} spatial structure elements, and it is in one.")
         node: Any = containers[0] if containers else None

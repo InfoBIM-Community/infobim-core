@@ -5,6 +5,7 @@ from typing import Any, ClassVar, Dict, List, Optional, Set, Tuple
 from rdflib import BNode, Graph, Literal, Namespace, URIRef
 from rdflib.namespace import RDF
 
+from infobim.ifc.adapter.readonly_model import IfcReadonlyModel
 from infobim.project.domain.model.contract import ProjectContract
 
 #: What makes a unit one the project already has: its kind, its unit type and, for a user defined one, the word that names it.
@@ -86,9 +87,7 @@ class ProjectUnits:
             LookupError: the model has not exactly one IfcProject.
             ValueError: a unit is of a class this does not copy, or the model has two units of one type.
         """
-        import ifcopenshell
-
-        model: Any = ifcopenshell.open(str(model_path))
+        model: Any = IfcReadonlyModel.open(model_path)
         projects: List[Any] = list(model.by_type("IfcProject"))
         if len(projects) != 1:
             raise LookupError(f"The model {model_path.name} has {len(projects)} IfcProject, and exactly one declares its units.")

@@ -8,6 +8,7 @@ from infobim.ifc.adapter.element_attributes import IfcElementAttributes
 from infobim.ifc.adapter.element_index import IfcElementIndex
 from infobim.ifc.adapter.element_triples import IfcElementTriples
 from infobim.ifc.adapter.project_descriptor import IfcProjectDescriptor
+from infobim.ifc.adapter.readonly_model import IfcReadonlyModel
 from infobim.project.domain.model.contract import ProjectContract
 
 
@@ -101,12 +102,7 @@ class IfcElementEntity:
             RuntimeError: ifcopenshell, which reading an IFC model needs, is not installed.
             ImportError: ifcopenshell is installed but cannot be imported; the error is the one the import raised.
         """
-        try:
-            import ifcopenshell
-        except ModuleNotFoundError as error:
-            if error.name != "ifcopenshell":
-                raise
-            raise RuntimeError("Reading IFC models needs ifcopenshell, which is not installed here.") from error
+        IfcReadonlyModel.require()
 
         if model_path is not None and IfcProjectDescriptor.holds(project_path, model_path):
             return IfcProjectDescriptor.locate(project_path, guid)
@@ -122,7 +118,7 @@ class IfcElementEntity:
             candidates.extend(cls._federated(project_path, guid))
 
         for path in candidates:
-            model: Any = ifcopenshell.open(str(path))
+            model: Any = IfcReadonlyModel.open(path)
             try:
                 entity: Any = model.by_guid(guid)
             except RuntimeError:

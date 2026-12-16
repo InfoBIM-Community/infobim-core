@@ -7,6 +7,7 @@ from ontobdc.shared.adapter.parameter import RequiredParameter
 from ontobdc.shared.domain.model.capability import CapabilityMetadata
 
 from infobim.ifc.adapter.element_copy import IfcElementCopy
+from infobim.ifc.adapter.readonly_model import IfcReadonlyModel
 from infobim.ifc.adapter.triple_model import IfcModelFromTriples
 from infobim.project.plugin.machine.ifc_element_federate.state import IfcElementFederateProcessState
 
@@ -45,14 +46,12 @@ class IfcElementCopiedCapability(TransactionCapability):
         return IfcElementFederateProcessState.IFC_ELEMENT_COPIED.description(lang)
 
     def execute(self, context: CliContextPort) -> Dict[str, Any]:
-        import ifcopenshell
-
         project_path: Path = Path(RequiredParameter.of(context, "container_path")).expanduser().resolve()
         model_path: Path = Path(str(RequiredParameter.of(context, "ifc_element_model_path")))
         guid: str = str(RequiredParameter.of(context, "ifc_element_guid"))
         directory: Path = Path(str(RequiredParameter.of(context, "federated_directory_path")))
 
-        source: Any = ifcopenshell.open(str(model_path))
+        source: Any = IfcReadonlyModel.open(model_path)
         element: Any = source.by_guid(guid)
         federated: Any = IfcModelFromTriples().create(project_path, str(source.schema_identifier))
         copy: Tuple[Any, List[str], List[str]] = IfcElementCopy.copy(element, federated)

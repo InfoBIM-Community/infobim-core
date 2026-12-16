@@ -6,8 +6,9 @@ from ontobdc.shared.adapter.capability import TransactionCapability
 from ontobdc.shared.adapter.parameter import RequiredParameter
 from ontobdc.shared.domain.model.capability import CapabilityMetadata
 
-from infobim.ifc.adapter.storey_normalization import IfcStoreyNormalization
 from infobim.ifc.adapter.original_reference import IfcOriginalFile
+from infobim.ifc.adapter.readonly_model import IfcReadonlyModel
+from infobim.ifc.adapter.storey_normalization import IfcStoreyNormalization
 from infobim.project.plugin.machine.ifc_element_federate.state import IfcElementFederateProcessState
 
 
@@ -50,7 +51,7 @@ class IfcStoreysNormalizedCapability(TransactionCapability):
             str(RequiredParameter.of(context, "ifc_original_location")), str(RequiredParameter.of(context, "ifc_original_sha256"))
         )
 
-        source: Any = ifcopenshell.open(str(source_path))
+        source: Any = IfcReadonlyModel.open(source_path)
         federated: Any = ifcopenshell.open(str(federated_path))
         done: List[Dict[str, str]] = IfcStoreyNormalization.normalize(project_path, source, federated, directory, origin)
         if done:

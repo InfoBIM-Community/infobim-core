@@ -65,10 +65,17 @@ class ProjectMergeFederatedCommand(CliCommandPort):
                 ),
             },
             {
+                "accepts": ["--elements"],
+                "valued": True,
+                "parameter": "ifc_elements",
+                "description": "Join the federated elements with these GlobalIds, separated by a vertical bar, and only them; it takes no --guid, --ifc-class or --direct.",
+                "type": "str",
+            },
+            {
                 "accepts": ["--merge-federated"],
                 "description": "Join the federated elements under the node, or those of it in one class, in one IFC file.",
                 "usage": (
-                    "infobim project --merge-federated (--guid <node-global-id> [--direct] | --direct) "
+                    "infobim project --merge-federated (--guid <node-global-id> [--direct] | --direct | --elements <id|id...>) "
                     "[--ifc-class <IfcClass>] [--global-id <project-global-id>]"
                 ),
             },
@@ -81,6 +88,7 @@ class ProjectMergeFederatedCommand(CliCommandPort):
     GUID_FLAG: ClassVar[str] = "--guid"
     CLASS_FLAG: ClassVar[str] = "--ifc-class"
     DIRECT_FLAG: ClassVar[str] = "--direct"
+    ELEMENTS_FLAG: ClassVar[str] = "--elements"
     PROJECT_PATH_KEY: ClassVar[str] = "container_path"
 
     @staticmethod
@@ -128,6 +136,7 @@ class ProjectMergeFederatedCommand(CliCommandPort):
         for flag, key in (
             (self.GUID_FLAG, IfcNodeMergeScope.NODE_KEY),
             (self.CLASS_FLAG, IfcNodeMergeScope.CLASS_KEY),
+            (self.ELEMENTS_FLAG, IfcNodeMergeScope.ELEMENTS_KEY),
         ):
             if flag in args:
                 context.set_parameter_value(key, args[args.index(flag) + 1])
@@ -164,9 +173,13 @@ class ProjectMergeFederatedCommand(CliCommandPort):
             ProjectMergeFederatedCommand.GUID_FLAG,
             ProjectMergeFederatedCommand.CLASS_FLAG,
             ProjectMergeFederatedCommand.SELECTOR_FLAG,
+            ProjectMergeFederatedCommand.ELEMENTS_FLAG,
         ]
         if any(flag not in allowed for flag in flags):
             return False
+        if ProjectMergeFederatedCommand.ELEMENTS_FLAG in flags:
+            # A join of given elements stands alone.
+            return not direct and ProjectMergeFederatedCommand.GUID_FLAG not in flags and ProjectMergeFederatedCommand.CLASS_FLAG not in flags and all(value.strip() and not value.startswith("--") for value in values)
         if not direct and ProjectMergeFederatedCommand.GUID_FLAG not in flags:
             return False
 

@@ -6,6 +6,7 @@ from ontobdc.shared.adapter.capability import TransactionCapability
 from ontobdc.shared.adapter.parameter import RequiredParameter
 from ontobdc.shared.domain.model.capability import CapabilityMetadata
 
+from infobim.ifc.adapter.readonly_model import IfcReadonlyModel
 from infobim.project.plugin.machine.ifc_model_federate.state import IfcModelFederateProcessState
 
 
@@ -39,12 +40,7 @@ class IfcModelElementsFoundCapability(TransactionCapability):
         return IfcModelFederateProcessState.IFC_MODEL_ELEMENTS_FOUND.description(lang)
 
     def execute(self, context: CliContextPort) -> Dict[str, Any]:
-        try:
-            import ifcopenshell
-        except ModuleNotFoundError as error:
-            if error.name != "ifcopenshell":
-                raise
-            raise RuntimeError("Reading IFC models needs ifcopenshell, which is not installed here.") from error
+        IfcReadonlyModel.require()
 
         project_path: Path = Path(RequiredParameter.of(context, "container_path")).expanduser().resolve()
         requested: Path = Path(str(RequiredParameter.of(context, "ifc_model_path"))).expanduser()
@@ -52,7 +48,7 @@ class IfcModelElementsFoundCapability(TransactionCapability):
         if not model_path.is_file():
             raise FileNotFoundError(f"The IFC model {requested} is not a file of the project «{project_path.name}».")
 
-        guids: List[str] = sorted(str(element.GlobalId) for element in ifcopenshell.open(str(model_path)).by_type("IfcElement"))
+        guids: List[str] = sorted(str(element.GlobalId) for element in IfcReadonlyModel.open(model_path).by_type("IfcElement"))
         context.set_parameter_value("ifc_model_element_guids", guids)
         context.set_parameter_value("ifc_model_path", str(model_path))
 

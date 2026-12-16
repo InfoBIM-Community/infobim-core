@@ -80,6 +80,30 @@ class IfcStandIn:
         return stand_in
 
     @classmethod
+    def contain(cls, model: Any, stand_in: Any, element: Any, other: Any, origin: IfcOriginalFile) -> None:
+        """
+        Contain the stand-in for the other element in the stand-in of the spatial structure element that contains the original, so that
+        what is related to the other element tells where it is by it: an opening is in no spatial structure element, and is where the
+        element it voids is. The stand-in is contained once; an original contained in none leaves the stand-in as it is.
+
+        Raises:
+            ValueError: the original is contained in more than one spatial structure element.
+        """
+        import ifcopenshell.guid
+
+        containers: List[Any] = [relation.RelatingStructure for relation in (other.ContainedInStructure or [])]
+        if len(containers) > 1:
+            raise ValueError(f"The {other.is_a()} {other.GlobalId} is contained in {len(containers)} spatial structure elements, and it is in one.")
+        if not containers or stand_in.ContainedInStructure:
+            return
+        model.create_entity(
+            "IfcRelContainedInSpatialStructure",
+            GlobalId=ifcopenshell.guid.compress(uuid.uuid5(uuid.NAMESPACE_URL, f"urn:infobim:stand-in-containment/{element.GlobalId}/{other.GlobalId}").hex),
+            RelatingStructure=cls.get(model, element, containers[0], origin, same_class=True),
+            RelatedElements=[stand_in],
+        )
+
+    @classmethod
     def _decompose(cls, model: Any, stand_in: Any, element: Any, other: Any, origin: IfcOriginalFile) -> None:
         """
         A spatial structure element has to be decomposed by the project or by another spatial structure element: the stand-in

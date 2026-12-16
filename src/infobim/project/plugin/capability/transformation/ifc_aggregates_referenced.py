@@ -8,6 +8,7 @@ from ontobdc.shared.domain.model.capability import CapabilityMetadata
 
 from infobim.ifc.adapter.aggregates_reference import IfcAggregatesReference
 from infobim.ifc.adapter.original_reference import IfcOriginalFile
+from infobim.ifc.adapter.readonly_model import IfcReadonlyModel
 from infobim.project.plugin.machine.ifc_element_federate.state import IfcElementFederateProcessState
 
 
@@ -53,7 +54,7 @@ class IfcAggregatesReferencedCapability(TransactionCapability):
             str(RequiredParameter.of(context, "ifc_original_location")), str(RequiredParameter.of(context, "ifc_original_sha256"))
         )
 
-        source: Any = ifcopenshell.open(str(source_path))
+        source: Any = IfcReadonlyModel.open(source_path)
         element: Any = source.by_guid(guid)
         federated: Any = ifcopenshell.open(str(federated_path))
         kept: List[Dict[str, str]] = IfcAggregatesReference.copy(federated, federated.by_guid(guid), element, origin)
