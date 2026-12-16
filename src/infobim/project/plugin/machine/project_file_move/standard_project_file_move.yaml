@@ -1,0 +1,129 @@
+statechart:
+  name: StandardProjectFileMove
+  description: "Statechart for moving a file or folder of an InfoBIM Project into another folder of it."
+
+  root state:
+    name: standard_project_file_move
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the move is validated."
+          pt-br: "Estado inicial antes de o movimento ser validado."
+        transitions:
+          - target: move_validated
+            guard: handler.can_transit_to(to_state = ProjectFileMoveProcessStatePort.MOVE_VALIDATED)
+            action: handler.perform_state_transition(to_state = ProjectFileMoveProcessStatePort.MOVE_VALIDATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ProjectFileMoveProcessStatePort.UNDEFINED, to_state = ProjectFileMoveProcessStatePort.MOVE_VALIDATED)
+
+      - name: move_validated
+        label:
+          en: "Move Validated"
+          pt-br: "Movimento Validado"
+        description:
+          en: "What is moved exists, the folder it goes into is a folder of the project, nothing of the same name is there, and neither is in a dataset."
+          pt-br: "O que é movido existe, a pasta de destino é uma pasta do projeto, nada com o mesmo nome está lá, e nenhum dos dois está em um dataset."
+        transitions:
+          - target: file_moved
+            guard: handler.can_transit_to(to_state = ProjectFileMoveProcessStatePort.FILE_MOVED)
+            action: handler.perform_state_transition(to_state = ProjectFileMoveProcessStatePort.FILE_MOVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ProjectFileMoveProcessStatePort.MOVE_VALIDATED, to_state = ProjectFileMoveProcessStatePort.FILE_MOVED)
+
+      - name: file_moved
+        label:
+          en: "File Moved"
+          pt-br: "Arquivo Movido"
+        description:
+          en: "The file or folder is in the folder it was moved into, and no longer where it was."
+          pt-br: "O arquivo ou a pasta está na pasta de destino, e não mais onde estava."
+        transitions:
+          - target: file_history_relocated
+            guard: handler.can_transit_to(to_state = ProjectFileMoveProcessStatePort.FILE_HISTORY_RELOCATED)
+            action: handler.perform_state_transition(to_state = ProjectFileMoveProcessStatePort.FILE_HISTORY_RELOCATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ProjectFileMoveProcessStatePort.FILE_MOVED, to_state = ProjectFileMoveProcessStatePort.FILE_HISTORY_RELOCATED)
+
+      - name: file_history_relocated
+        label:
+          en: "File History Relocated"
+          pt-br: "Histórico do Arquivo Relocalizado"
+        description:
+          en: "The history the RO-Crate keeps of each file moved says where the file is now, found again by the hash of its content."
+          pt-br: "O histórico que o RO-Crate guarda de cada arquivo movido diz onde o arquivo está agora, achado de novo pelo hash do seu conteúdo."
+        transitions:
+          - target: document_references_repointed
+            guard: handler.can_transit_to(to_state = ProjectFileMoveProcessStatePort.DOCUMENT_REFERENCES_REPOINTED)
+            action: handler.perform_state_transition(to_state = ProjectFileMoveProcessStatePort.DOCUMENT_REFERENCES_REPOINTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ProjectFileMoveProcessStatePort.FILE_HISTORY_RELOCATED, to_state = ProjectFileMoveProcessStatePort.DOCUMENT_REFERENCES_REPOINTED)
+
+      - name: document_references_repointed
+        label:
+          en: "Document References Repointed"
+          pt-br: "Referências aos Documentos Reapontadas"
+        description:
+          en: "What the datasets of the project say of the documents of the moved files refers to the documents they are now."
+          pt-br: "O que os datasets do projeto dizem dos documentos dos arquivos movidos refere-se aos documentos que eles são agora."
+        transitions:
+          - target: ifc_originals_repointed
+            guard: handler.can_transit_to(to_state = ProjectFileMoveProcessStatePort.IFC_ORIGINALS_REPOINTED)
+            action: handler.perform_state_transition(to_state = ProjectFileMoveProcessStatePort.IFC_ORIGINALS_REPOINTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ProjectFileMoveProcessStatePort.DOCUMENT_REFERENCES_REPOINTED, to_state = ProjectFileMoveProcessStatePort.IFC_ORIGINALS_REPOINTED)
+
+      - name: ifc_originals_repointed
+        label:
+          en: "IFC Originals Repointed"
+          pt-br: "Originais IFC Reapontados"
+        description:
+          en: "The elements of the federation that were copied from a moved IFC file refer to where the file is now."
+          pt-br: "Os elementos da federação copiados de um arquivo IFC movido referem-se a onde o arquivo está agora."
+        transitions:
+          - target: element_drawings_repointed
+            guard: handler.can_transit_to(to_state = ProjectFileMoveProcessStatePort.ELEMENT_DRAWINGS_REPOINTED)
+            action: handler.perform_state_transition(to_state = ProjectFileMoveProcessStatePort.ELEMENT_DRAWINGS_REPOINTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ProjectFileMoveProcessStatePort.IFC_ORIGINALS_REPOINTED, to_state = ProjectFileMoveProcessStatePort.ELEMENT_DRAWINGS_REPOINTED)
+
+      - name: element_drawings_repointed
+        label:
+          en: "Element Drawings Repointed"
+          pt-br: "Desenhos dos Elementos Reapontados"
+        description:
+          en: "The index of the federated elements says the moved drawings where they are now."
+          pt-br: "O índice dos elementos federados diz os desenhos movidos onde eles estão agora."
+        transitions:
+          - target: spreadsheets_repointed
+            guard: handler.can_transit_to(to_state = ProjectFileMoveProcessStatePort.SPREADSHEETS_REPOINTED)
+            action: handler.perform_state_transition(to_state = ProjectFileMoveProcessStatePort.SPREADSHEETS_REPOINTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ProjectFileMoveProcessStatePort.ELEMENT_DRAWINGS_REPOINTED, to_state = ProjectFileMoveProcessStatePort.SPREADSHEETS_REPOINTED)
+
+      - name: spreadsheets_repointed
+        label:
+          en: "Spreadsheets Repointed"
+          pt-br: "Planilhas Reapontadas"
+        description:
+          en: "The registry of the federated workbooks says the moved workbooks where they are now."
+          pt-br: "O registro das planilhas federadas diz as planilhas movidas onde elas estão agora."
+        transitions:
+          - target: moved_project_refreshed
+            guard: handler.can_transit_to(to_state = ProjectFileMoveProcessStatePort.MOVED_PROJECT_REFRESHED)
+            action: handler.perform_state_transition(to_state = ProjectFileMoveProcessStatePort.MOVED_PROJECT_REFRESHED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ProjectFileMoveProcessStatePort.SPREADSHEETS_REPOINTED, to_state = ProjectFileMoveProcessStatePort.MOVED_PROJECT_REFRESHED)
+
+      - name: moved_project_refreshed
+        label:
+          en: "Moved Project Refreshed"
+          pt-br: "Projeto Atualizado após o Movimento"
+        description:
+          en: "The project was refreshed from the files it holds now, by the container refresh and then by the project refresh."
+          pt-br: "O projeto foi atualizado a partir dos arquivos que ele guarda agora, pelo refresh do container e depois pelo do projeto."
+        type: final
