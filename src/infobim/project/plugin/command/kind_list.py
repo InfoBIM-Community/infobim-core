@@ -136,9 +136,14 @@ class ProjectKindListCommand(CliCommandPort):
             raise LookupError("The project's RO-Crate could not be read.")
 
         datasets: List[Dict[str, Any]] = []
+        failed: List[Dict[str, str]] = []
         unresolved_counts: Dict[str, int] = {name: 0 for name in plain_classes}
         for model_path in sorted(models):
-            model: Any = ifcopenshell.open(str(model_path))
+            try:
+                model: Any = ifcopenshell.open(str(model_path))
+            except OSError as error:
+                failed.append(IfcProjectModels.failure(project_path, model_path, error))
+                continue
             for name in plain_classes:
                 unresolved_counts[name] += len(list(model.by_type(name)))
             if not selective:
@@ -161,7 +166,7 @@ class ProjectKindListCommand(CliCommandPort):
             return CommandResponse(
                 title="Kind Not Distinguished",
                 description=self._unresolved_text(kind, unresolved, whole=True),
-                content={"datasets": [], "unresolved": unresolved},
+                content={"datasets": [], "unresolved": unresolved, **({"failed": failed} if failed else {})},
                 severity="WARNING",
             )
 
@@ -169,6 +174,10 @@ class ProjectKindListCommand(CliCommandPort):
         description: str = f"{count} IFC element(s) of the kind {kind} in the models of the project."
         content: Dict[str, Any] = {"datasets": datasets}
         severity: Optional[str] = None
+        if failed:
+            description = f"{description} {len(failed)} IFC model(s) could not be read."
+            content["failed"] = failed
+            severity = "WARNING"
         if unresolved:
             description = f"{description} {self._unresolved_text(kind, unresolved, whole=False)}"
             content["unresolved"] = unresolved

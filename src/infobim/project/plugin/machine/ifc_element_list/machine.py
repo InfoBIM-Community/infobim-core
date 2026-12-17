@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any, ClassVar, List, Optional, Set, Tuple, Type
+from typing import Any, ClassVar, Dict, List, Optional, Set, Tuple, Type
 
 from ontobdc.cli.adapter.logger import NullLogRepository
 from ontobdc.cli.domain.port.context import CliContextPort
@@ -96,13 +96,20 @@ class IfcElementListStateTransitionHandler(IfcElementListStateTransitionHandlerP
 
         project_path: Path = Path(str(self._context.get_parameter_value("container_path"))).expanduser().resolve()
         datasets: List[Any] = self._context.get_parameter_value("ifc_element_datasets") or []
+        failed: List[Any] = self._context.get_parameter_value("ifc_element_failed") or []
         count: int = sum(len(dataset["entities"]) for dataset in datasets)
+        content: Dict[str, Any] = {"datasets": datasets}
+        description: str = (
+            f"{count} IFC elements in {len(datasets)} IFC models of the "
+            f"project «{project_path.name}»."
+        )
+        if failed:
+            content["failed"] = failed
+            description = f"{description} {len(failed)} IFC model(s) could not be read."
 
         return CommandResponse(
             title="Container Entities",
-            description=(
-                f"{count} IFC elements in {len(datasets)} IFC models of the "
-                f"project «{project_path.name}»."
-            ),
-            content={"datasets": datasets},
+            description=description,
+            content=content,
+            severity="WARNING" if failed else None,
         )

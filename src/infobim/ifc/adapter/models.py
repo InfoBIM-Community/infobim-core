@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import ClassVar, List, Optional, Set
+from typing import Any, ClassVar, Dict, List, Optional, Set
 
 from ontobdc.storage.adapter.crate import ContainerRoCrate
 
@@ -45,3 +45,15 @@ class IfcProjectModels:
                 model_paths.append(absolute)
 
         return model_paths
+
+    @staticmethod
+    def failure(project_path: Path, model_path: Path, error: OSError) -> Dict[str, str]:
+        """
+        The entry of an answer for an IFC model that could not be opened: its path, relative to the project, and why.
+        A listing reports it next to the models that were read, so that one broken file does not hide the others.
+        """
+        try:
+            shown: str = str(model_path.resolve().relative_to(project_path))
+        except ValueError:
+            shown = str(model_path)
+        return {"path": shown, "error": str(error)}

@@ -6,6 +6,7 @@ from ontobdc.shared.adapter.capability import TransactionCapability
 from ontobdc.shared.domain.model.capability import CapabilityMetadata
 
 from infobim.ifc.adapter.element import IfcElementEntity
+from infobim.ifc.adapter.models import IfcProjectModels
 from infobim.project.plugin.machine.ifc_element_list.state import IfcElementListProcessState
 
 
@@ -48,13 +49,20 @@ class IfcElementsReadCapability(TransactionCapability):
 
         project_path: Path = Path(str(context.get_parameter_value("container_path"))).expanduser().resolve()
         datasets: List[Dict[str, Any]] = []
+        failed: List[Dict[str, str]] = []
         model_path: str
         for model_path in context.get_parameter_value("ifc_model_paths") or []:
-            model: Any = ifcopenshell.open(model_path)
+            try:
+                model: Any = ifcopenshell.open(model_path)
+            except OSError as error:
+                failed.append(IfcProjectModels.failure(project_path, Path(model_path), error))
+                continue
             datasets.append(IfcElementEntity.dataset(project_path, Path(model_path), model, model.by_type("IfcElement"), detailed=False))
         context.set_parameter_value("ifc_element_datasets", datasets)
+        context.set_parameter_value("ifc_element_failed", failed)
 
         return {
             "resulting_state": IfcElementListProcessState.IFC_ELEMENTS_READ,
             "ifc_element_datasets": datasets,
+            "ifc_element_failed": failed,
         }
