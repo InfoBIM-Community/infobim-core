@@ -18,7 +18,7 @@ class ProjectSpreadsheetDictionaryCommand(CliCommandPort):
     """
     List the dictionary of a federated workbook: each entry with the place it has in the sheet ``InfoBIM`` (``row``), the
     element, its class, the property and the value the federation has now (the value is empty when the element left the
-    federation). The project is the one ``--global-id`` selects, or the one the current directory is in.
+    federation); a sum has no element, and the regular expression of the names of the elements it adds up (``name_pattern``). The project is the one ``--global-id`` selects, or the one the current directory is in.
     """
 
     METADATA: CliCommandMetadata = CliCommandMetadata(
@@ -108,6 +108,7 @@ class ProjectSpreadsheetDictionaryCommand(CliCommandPort):
                         "ifc_class": entry["ifc_class"],
                         "property_set": entry["property_set"],
                         "property": entry["property"],
+                        "name_pattern": entry["name_pattern"],
                         "value": row[3],
                     }
                     for entry, row in zip(entries, rows)

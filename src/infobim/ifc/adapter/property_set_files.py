@@ -43,6 +43,40 @@ class IfcPropertySetFiles:
         return list(sets.values())
 
     @classmethod
+    def pointed(cls, element: Any, directory: Path) -> Dict[str, Dict[str, Any]]:
+        """
+        The property sets and quantity sets the element points to, read from their files in the directory: each by its name, with its
+        properties by name and value (and ``id``, the number of the set in its file), as ``ifcopenshell.util.element.get_psets`` gives them.
+        A proxy assigned to the element that points to anything else than a set of a file of the directory is not a pointer to a set.
+
+        Raises:
+            ValueError: the element points to two sets of the same name.
+        """
+        import ifcopenshell
+        import ifcopenshell.util.element
+
+        sets: Dict[str, Dict[str, Any]] = {}
+        for relation in element.file.get_inverse(element):
+            if not relation.is_a("IfcRelAssignsToProduct") or relation.RelatingProduct != element:
+                continue
+            for proxy in relation.RelatedObjects:
+                tag: Any = getattr(proxy, "Tag", None)
+                if not proxy.is_a("IfcBuildingElementProxy") or not isinstance(tag, str) or not tag.startswith(cls.TAG_PREFIX):
+                    continue
+                path: Path = directory / f"{tag[len(cls.TAG_PREFIX):]}.ifc"
+                if not path.is_file():
+                    continue
+                definitions: List[Any] = [item for item in ifcopenshell.open(str(path)).by_type("IfcPropertySetDefinition") if str(item.GlobalId) == tag[len(cls.TAG_PREFIX):]]
+                if not definitions:
+                    continue
+                name: str = str(definitions[0].Name)
+                if name in sets:
+                    raise ValueError(f"The element {element.GlobalId} points to two sets named {name}.")
+                sets[name] = ifcopenshell.util.element.get_property_definition(definitions[0])
+
+        return sets
+
+    @classmethod
     def write(cls, project_path: Path, schema: str, definition: Any, directory: Path) -> Path:
         """Write the set, with what it reaches, to a new IFC file named by its GlobalId, in a model of the project."""
         model: Any = IfcModelFromTriples().create(project_path, schema)

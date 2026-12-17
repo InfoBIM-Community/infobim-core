@@ -132,6 +132,7 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
             model: Any = ifcopenshell.open(str(project_path / entry["file"]))
             schema = str(model.schema)
             element: Any = model.by_guid(entry["guid"])
+            directory: Path = (project_path / entry["file"]).parent
             values.append({
                 "global_id": str(element.GlobalId),
                 "name": str(element.Name or ""),
@@ -146,7 +147,7 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
                     "editable": True,
                     "values": prop["values"],
                 }
-                for property_set in IfcElementPropertySets.read(element)
+                for property_set in IfcElementPropertySets.read_federated(element, directory)
                 for prop in property_set["properties"]
                 if prop["values"]
             ])

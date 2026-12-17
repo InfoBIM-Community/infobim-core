@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any, ClassVar, Dict, List, Optional
+from typing import Any, ClassVar, Dict, List, Optional, Tuple
 from uuid import uuid4
 
 from rdflib import Graph, Literal, Namespace, URIRef
@@ -17,7 +17,8 @@ class FederatedSpreadsheets:
     entries. An entry is a ``SpreadsheetEntry``: the place it has in the dictionary of the workbook (``index``, from one,
     in the order the entries were made, and never changed), the element it is about, by its GlobalId and its IFC class
     when it was made, and the property the value is of: an attribute of the element, or a property of one of its property
-    sets. The dictionary of a workbook is what this file says: the sheet of the workbook is written from it, and what a
+    sets; or a sum: the sum of a quantity (a property of a property set or quantity set) of the elements of an IFC class whose
+    name matches a regular expression (``namePattern``), with no element. The dictionary of a workbook is what this file says: the sheet of the workbook is written from it, and what a
     person changes in the sheet is put back. The values are not kept here, they are the ones of the federation.
     """
 
@@ -38,8 +39,8 @@ class FederatedSpreadsheets:
     def read(cls, project_path: Path) -> List[Dict[str, Any]]:
         """
         The federated workbooks, by file: each one as ``{file, entries}``, the entries in the order of their index, each
-        as ``{index, guid, ifc_class, property_set, property}`` (``property_set`` is None for an attribute). A project with
-        no file has no workbook federated.
+        as ``{index, guid, ifc_class, property_set, property, name_pattern}`` (``property_set`` is None for an attribute; for a
+        sum, ``name_pattern`` is the regular expression and ``guid`` is None, else ``name_pattern`` is None). A project with no file has no workbook federated.
         """
         graph: Graph = cls._graph(project_path)
         ns: Namespace = Namespace(ProjectContract.INFOBIM_NAMESPACE)
@@ -48,12 +49,14 @@ class FederatedSpreadsheets:
             entries: List[Dict[str, Any]] = []
             for entry in graph.subjects(ns["spreadsheet"], subject):
                 group: Any = graph.value(entry, ns["propertySet"])
+                pattern: Any = graph.value(entry, ns["namePattern"])
                 entries.append({
                     "index": int(graph.value(entry, ns["index"])),
-                    "guid": str(graph.value(entry, ns["globalId"])),
+                    "guid": None if pattern is not None else str(graph.value(entry, ns["globalId"])),
                     "ifc_class": str(graph.value(entry, ns["ifcClass"])),
                     "property_set": None if group is None else str(group),
                     "property": str(graph.value(entry, ns["property"])),
+                    "name_pattern": None if pattern is None else str(pattern),
                 })
             spreadsheets.append({"file": str(graph.value(subject, ns["file"])), "entries": sorted(entries, key=lambda item: item["index"])})
 
@@ -105,6 +108,42 @@ class FederatedSpreadsheets:
                 raise ValueError(f"The dictionary of {file} has the value already, in the row {entry['index'] + 1}.")
         graph: Graph = cls._graph(project_path)
         ns: Namespace = Namespace(ProjectContract.INFOBIM_NAMESPACE)
+        index, entry_subject = cls._new_entry(graph, ns, spreadsheet, file, ifc_class)
+        graph.add((entry_subject, ns["globalId"], Literal(guid)))
+        if property_set is not None:
+            graph.add((entry_subject, ns["propertySet"], Literal(property_set)))
+        graph.add((entry_subject, ns["property"], Literal(property_name)))
+        cls._save(project_path, graph)
+
+        return index
+
+    @classmethod
+    def add_sum(cls, project_path: Path, file: str, ifc_class: str, name_pattern: str, property_set: str, property_name: str) -> int:
+        """
+        Add a sum to the dictionary of the workbook, after the entries it has, and return its index: the sum of the quantity of
+        the elements of the IFC class whose name matches the regular expression.
+
+        Raises:
+            LookupError: the workbook is not federated.
+            ValueError: the dictionary has the sum already.
+        """
+        spreadsheet: Dict[str, Any] = cls.find(project_path, file)
+        for entry in spreadsheet["entries"]:
+            if (entry["name_pattern"], entry["ifc_class"], entry["property_set"], entry["property"]) == (name_pattern, ifc_class, property_set, property_name):
+                raise ValueError(f"The dictionary of {file} has the sum already, in the row {entry['index'] + 1}.")
+        graph: Graph = cls._graph(project_path)
+        ns: Namespace = Namespace(ProjectContract.INFOBIM_NAMESPACE)
+        index, entry_subject = cls._new_entry(graph, ns, spreadsheet, file, ifc_class)
+        graph.add((entry_subject, ns["namePattern"], Literal(name_pattern)))
+        graph.add((entry_subject, ns["propertySet"], Literal(property_set)))
+        graph.add((entry_subject, ns["property"], Literal(property_name)))
+        cls._save(project_path, graph)
+
+        return index
+
+    @classmethod
+    def _new_entry(cls, graph: Graph, ns: Namespace, spreadsheet: Dict[str, Any], file: str, ifc_class: str) -> Tuple[int, URIRef]:
+        """The index and the resource of a new entry of the workbook, in the graph, with what every entry has."""
         owner: URIRef = next(
             subject for subject in graph.subjects(ns["file"], Literal(file)) if (subject, RDF.type, ns[cls.SPREADSHEET_CLASS]) in graph
         )
@@ -113,14 +152,9 @@ class FederatedSpreadsheets:
         graph.add((entry_subject, RDF.type, ns[cls.ENTRY_CLASS]))
         graph.add((entry_subject, ns["spreadsheet"], owner))
         graph.add((entry_subject, ns["index"], Literal(index, datatype=XSD.integer)))
-        graph.add((entry_subject, ns["globalId"], Literal(guid)))
         graph.add((entry_subject, ns["ifcClass"], Literal(ifc_class)))
-        if property_set is not None:
-            graph.add((entry_subject, ns["propertySet"], Literal(property_set)))
-        graph.add((entry_subject, ns["property"], Literal(property_name)))
-        cls._save(project_path, graph)
 
-        return index
+        return index, entry_subject
 
     @classmethod
     def _graph(cls, project_path: Path) -> Graph:

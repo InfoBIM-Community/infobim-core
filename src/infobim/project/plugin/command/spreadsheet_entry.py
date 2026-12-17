@@ -128,7 +128,7 @@ class ProjectSpreadsheetEntryCommand(CliCommandPort):
         # The property is checked before the entry is made: an entry the element cannot answer is never kept.
         model: Any = ifcopenshell.open(str(project_path / holders[0]["file"]))
         element: Any = model.by_guid(guid)
-        value: Any = SpreadsheetDictionary.value_of(element, property_set, property_name)
+        value: Any = SpreadsheetDictionary.value_of(element, property_set, property_name, (project_path / holders[0]["file"]).parent)
         index: int = FederatedSpreadsheets.add_entry(project_path, file, guid, holders[0]["ifc_class"], property_set, property_name)
         SpreadsheetDictionary.write(project_path, file)
 
