@@ -158,47 +158,65 @@ class SpreadsheetDictionary:
         The rows of the dictionary of the workbook, in the order of the entries.
 
         Raises:
-            LookupError: the workbook is not federated, or an element in the federation lost the property of its entry.
+            LookupError: the workbook is not federated.
+            ValueError: an entry cannot be calculated.
         """
-        return [described["row"] for described in cls.describe(project_path, file)]
+        described: List[Dict[str, Any]] = cls.describe(project_path, file)
+        broken: List[str] = [f"{each['row'][2]} ({each['row'][1]}): {each['error']}" for each in described if each["error"] is not None]
+        if broken:
+            raise ValueError("The dictionary has entries that cannot be calculated, remove them first: " + " | ".join(broken))
+
+        return [each["row"] for each in described]
 
     @classmethod
     def describe(cls, project_path: Path, file: str) -> List[Dict[str, Any]]:
         """
         What the dictionary of the workbook says of each entry, in the order of the entries: its ``row`` of the sheet, the ``unit`` the value is in (None when it has none) and,
-        for a sum, the ``terms`` it adds up, ``{guid, name, value}`` each, which are the calculation of the value (None for the entry of an element).
+        for a sum, the ``terms`` it adds up, ``{guid, name, value}`` each, which are the calculation of the value (None for the entry of an element), and the ``error`` of an entry
+        that cannot be calculated (None when it can): an element that lost its property, or a name filter that no element matches.
 
         Raises:
-            LookupError: the workbook is not federated, or an element in the federation lost the property of its entry.
+            LookupError: the workbook is not federated.
         """
-        import ifcopenshell
-
         spreadsheet: Dict[str, Any] = FederatedSpreadsheets.find(project_path, file)
         index: Dict[str, Dict[str, Any]] = {entry["guid"]: entry for entry in IfcElementIndex.read(project_path)}
         models: Dict[str, Any] = {}
         described: List[Dict[str, Any]] = []
         for entry in spreadsheet["entries"]:
-            if entry["name_pattern"] is not None:
-                terms, unit = cls.terms_of(project_path, list(index.values()), entry["ifc_class"], entry["name_pattern"], entry["property_set"], entry["property"])
-                total: float = 0
-                for term in terms:
-                    total += term["value"]
-                row: List[Any] = [None, entry["ifc_class"], cls.sum_label(entry["property_set"], entry["property"], entry["name_pattern"]), total, unit]
-                described.append({"row": row, "unit": unit, "terms": terms})
-                continue
-            value: Any = None
-            unit = None
-            holder: Optional[Dict[str, Any]] = index.get(entry["guid"])
-            if holder is not None:
-                if holder["file"] not in models:
-                    models[holder["file"]] = ifcopenshell.open(str(project_path / holder["file"]))
-                directory: Path = (project_path / holder["file"]).parent
-                element: Any = models[holder["file"]].by_guid(entry["guid"])
-                value = cls.value_of(element, entry["property_set"], entry["property"], directory)
-                unit = cls.unit_of(element, entry["property_set"], entry["property"], directory)
-            described.append({"row": [cls.uri_of(entry["guid"]), entry["ifc_class"], cls.label_of(entry["property_set"], entry["property"]), value, unit], "unit": unit, "terms": None})
+            try:
+                described.append(cls._describe_entry(project_path, entry, index, models))
+            except (LookupError, ValueError) as error:
+                # The entry is shown with what is wrong with it, so that it can be seen and removed: one entry that cannot be calculated must not hide the others.
+                label: str = cls.label_of(entry["property_set"], entry["property"]) if entry["name_pattern"] is None else cls.sum_label(entry["property_set"], entry["property"], entry["name_pattern"])
+                uri: Optional[str] = cls.uri_of(entry["guid"]) if entry["name_pattern"] is None else None
+                described.append({"row": [uri, entry["ifc_class"], label, None, None], "unit": None, "terms": None, "error": str(error)})
 
         return described
+
+    @classmethod
+    def _describe_entry(cls, project_path: Path, entry: Dict[str, Any], index: Dict[str, Dict[str, Any]], models: Dict[str, Any]) -> Dict[str, Any]:
+        """What the dictionary says of one entry; ``error`` is None because it could be calculated."""
+        import ifcopenshell
+
+        if entry["name_pattern"] is not None:
+            terms, unit = cls.terms_of(project_path, list(index.values()), entry["ifc_class"], entry["name_pattern"], entry["property_set"], entry["property"])
+            total: float = 0
+            for term in terms:
+                total += term["value"]
+            row: List[Any] = [None, entry["ifc_class"], cls.sum_label(entry["property_set"], entry["property"], entry["name_pattern"]), total, unit]
+            return {"row": row, "unit": unit, "terms": terms, "error": None}
+        value: Any = None
+        unit = None
+        holder: Optional[Dict[str, Any]] = index.get(entry["guid"])
+        if holder is not None:
+            if holder["file"] not in models:
+                models[holder["file"]] = ifcopenshell.open(str(project_path / holder["file"]))
+            directory: Path = (project_path / holder["file"]).parent
+            element: Any = models[holder["file"]].by_guid(entry["guid"])
+            value = cls.value_of(element, entry["property_set"], entry["property"], directory)
+            unit = cls.unit_of(element, entry["property_set"], entry["property"], directory)
+
+        return {"row": [cls.uri_of(entry["guid"]), entry["ifc_class"], cls.label_of(entry["property_set"], entry["property"]), value, unit], "unit": unit, "terms": None, "error": None}
 
     @staticmethod
     def label_of(property_set: Optional[str], property_name: str) -> str:

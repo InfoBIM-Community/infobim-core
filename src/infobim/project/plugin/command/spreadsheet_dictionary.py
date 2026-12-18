@@ -113,6 +113,7 @@ class ProjectSpreadsheetDictionaryCommand(CliCommandPort):
                         "value": row[3],
                         "unit": each["unit"],
                         "terms": each["terms"],
+                        "error": each["error"],
                     }
                     for entry, row, each in zip(entries, rows, described)
                 ],
