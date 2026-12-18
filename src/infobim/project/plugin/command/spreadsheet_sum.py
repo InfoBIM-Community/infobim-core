@@ -18,7 +18,7 @@ from infobim.project.adapter.spreadsheet_workbook import SpreadsheetWorkbook
 class ProjectSpreadsheetSumCommand(CliCommandPort):
     """
     Add a sum to the dictionary of a federated workbook: the sum of a quantity (a property of a property set or quantity set, such
-    as NetVolume) of the federated elements of an IFC class whose name matches a regular expression. The sum takes the row after the
+    as NetVolume) of the federated elements of an IFC class whose name matches a name filter (``*`` stands for any text, case does not matter: ``encam*``, ``*13``, ``*window*``). The sum takes the row after the
     last of the sheet ``InfoBIM`` and keeps it for ever; its value is what the federation says every time the sheet is written, so it
     follows the elements. Some element has to match, each one that does has to have the quantity as a number, and the dictionary
     cannot have the same sum twice. The project is the one ``--global-id`` selects, or the one the current directory is in.
@@ -59,7 +59,7 @@ class ProjectSpreadsheetSumCommand(CliCommandPort):
                 "accepts": ["--name-pattern"],
                 "valued": True,
                 "parameter": "spreadsheet_name_pattern",
-                "description": "A regular expression, looked for anywhere in the name of the elements: only the ones whose name matches are added up. ``*`` alone is every element of the class.",
+                "description": "The name filter: the whole name has to match it, whatever the case, with ``*`` for any text and ``?`` for one character (``encam*`` starts with encam, ``*13`` ends with 13, ``*window*`` has window in it): only the elements whose name matches are added up. ``*`` alone is every element of the class.",
                 "type": "str",
             },
             {
@@ -79,7 +79,7 @@ class ProjectSpreadsheetSumCommand(CliCommandPort):
             {
                 "accepts": ["--spreadsheet-sum"],
                 "description": "Add the sum of a quantity of the federation to the dictionary of a federated Excel workbook.",
-                "usage": "infobim project --spreadsheet-sum --spreadsheet-path <workbook.xlsx> --ifc-class <class> --name-pattern <regex> --property <name> --property-set <name> [--global-id <project-global-id>]",
+                "usage": "infobim project --spreadsheet-sum --spreadsheet-path <workbook.xlsx> --ifc-class <class> --name-pattern <filter> --property <name> --property-set <name> [--global-id <project-global-id>]",
             },
         ],
     )
@@ -118,7 +118,7 @@ class ProjectSpreadsheetSumCommand(CliCommandPort):
 
         Raises:
             LookupError: the workbook is not federated, or an element that matches has not the quantity.
-            ValueError: the expression is not a regular expression, no element matches it, the quantity of an element is not a number, or the dictionary has the sum already.
+            ValueError: the filter is empty, no element matches it, the quantity of an element is not a number, or the dictionary has the sum already.
         """
         context: Any = self._request.context
         project_path: Path = Path(RequiredParameter.of(context, self.PROJECT_PATH_KEY)).expanduser().resolve()
@@ -130,7 +130,8 @@ class ProjectSpreadsheetSumCommand(CliCommandPort):
         property_set: str = RequiredParameter.of(context, "spreadsheet_property_set")
         FederatedSpreadsheets.find(project_path, file)
         # The sum is made before the entry is: a sum the federation cannot answer is never kept.
-        total: float = SpreadsheetDictionary.sum_of(project_path, IfcElementIndex.read(project_path), ifc_class, name_pattern, property_set, property_name)
+        terms, unit = SpreadsheetDictionary.terms_of(project_path, IfcElementIndex.read(project_path), ifc_class, name_pattern, property_set, property_name)
+        total: float = sum(term["value"] for term in terms)
         index: int = FederatedSpreadsheets.add_sum(project_path, file, ifc_class, name_pattern, property_set, property_name)
         SpreadsheetDictionary.write(project_path, file)
         row: int = index + SpreadsheetWorkbook.FIRST_ROW - 1
@@ -138,7 +139,7 @@ class ProjectSpreadsheetSumCommand(CliCommandPort):
         return CommandResponse(
             title="Spreadsheet Sum Added",
             description=f"{SpreadsheetDictionary.sum_label(property_set, property_name, name_pattern)} ({ifc_class}) is {total}, in the row {row} of {file}.",
-            content={"file": file, "row": row, "value": total},
+            content={"file": file, "row": row, "value": total, "unit": unit, "terms": terms},
         )
 
     @staticmethod

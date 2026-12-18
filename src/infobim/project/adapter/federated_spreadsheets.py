@@ -18,7 +18,7 @@ class FederatedSpreadsheets:
     in the order the entries were made, and never changed, even when an entry before it is removed), the element it is about, by its GlobalId and its IFC class
     when it was made, and the property the value is of: an attribute of the element, or a property of one of its property
     sets; or a sum: the sum of a quantity (a property of a property set or quantity set) of the elements of an IFC class whose
-    name matches a regular expression (``namePattern``), with no element. The dictionary of a workbook is what this file says: the sheet of the workbook is written from it, and what a
+    name matches a name filter (``namePattern``), with no element. The dictionary of a workbook is what this file says: the sheet of the workbook is written from it, and what a
     person changes in the sheet is put back. The values are not kept here, they are the ones of the federation.
     """
 
@@ -40,7 +40,7 @@ class FederatedSpreadsheets:
         """
         The federated workbooks, by file: each one as ``{file, entries}``, the entries in the order of their index, each
         as ``{index, guid, ifc_class, property_set, property, name_pattern}`` (``property_set`` is None for an attribute; for a
-        sum, ``name_pattern`` is the regular expression and ``guid`` is None, else ``name_pattern`` is None). A project with no file has no workbook federated.
+        sum, ``name_pattern`` is the name filter and ``guid`` is None, else ``name_pattern`` is None). A project with no file has no workbook federated.
         """
         graph: Graph = cls._graph(project_path)
         ns: Namespace = Namespace(ProjectContract.INFOBIM_NAMESPACE)
@@ -143,7 +143,7 @@ class FederatedSpreadsheets:
     def add_sum(cls, project_path: Path, file: str, ifc_class: str, name_pattern: str, property_set: str, property_name: str) -> int:
         """
         Add a sum to the dictionary of the workbook, after the entries it has, and return its index: the sum of the quantity of
-        the elements of the IFC class whose name matches the regular expression.
+        the elements of the IFC class whose name matches the name filter.
 
         Raises:
             LookupError: the workbook is not federated.

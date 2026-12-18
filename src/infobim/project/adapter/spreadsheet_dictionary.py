@@ -4,6 +4,7 @@ from typing import Any, ClassVar, Dict, List, Optional, Tuple
 
 from infobim.ifc.adapter.element_index import IfcElementIndex
 from infobim.ifc.adapter.element_property_sets import IfcElementPropertySets
+from infobim.ifc.adapter.property_set_files import IfcPropertySetFiles
 from infobim.project.adapter.federated_spreadsheets import FederatedSpreadsheets
 from infobim.project.adapter.spreadsheet_workbook import SpreadsheetWorkbook
 
@@ -11,10 +12,10 @@ from infobim.project.adapter.spreadsheet_workbook import SpreadsheetWorkbook
 class SpreadsheetDictionary:
     """
     The dictionary of a federated workbook: what its sheet ``InfoBIM`` says, one row for each entry the registry has
-    (``FederatedSpreadsheets``): the URI of the element, its IFC class, the property and the value the federation has now.
+    (``FederatedSpreadsheets``): the URI of the element, its IFC class, the property, the value the federation has now and the unit it is in.
 
-    An entry can be a sum instead: the sum of a quantity of the elements of an IFC class whose name matches a regular expression,
-    as the federation has them now. Its row has no URI, the class, the text ``Sum of <set>.<quantity> where Name matches <expression>`` (``where Name matches *`` for every element),
+    An entry can be a sum instead: the sum of a quantity of the elements of an IFC class whose name matches a name filter,
+    as the federation has them now. Its row has no URI, the class, the text ``Sum of <set>.<quantity> where Name matches <filter>`` (``where Name matches *`` for every element),
     and the sum.
 
     The URI and the class are the ones the entry was made with, and the property is the one of the entry, so the row of an
@@ -22,8 +23,22 @@ class SpreadsheetDictionary:
     element of the federation says: a number when the value is one, else the text.
     """
 
-    #: The expression that stands for every element of the class, named or not; any other is a regular expression.
+    #: The filter that stands for every element of the class, named or not; any other is a name filter, as ``glob_of`` says.
     ALL: ClassVar[str] = "*"
+
+    @staticmethod
+    def glob_of(name_filter: str) -> "re.Pattern[str]":
+        """
+        The pattern of a name filter, which is what the person types: it has to match the whole name, whatever the case, ``*`` stands for any text (even none)
+        and ``?`` for one character, and any other character is itself (``encam*`` is every name that starts with encam, ``*13`` ends with 13, ``*window*`` has window in it).
+
+        Raises:
+            ValueError: the filter is empty.
+        """
+        if not name_filter.strip():
+            raise ValueError("The name filter is empty: type part of the name, with * for any text, or * alone for every element.")
+        parts = [".*" if character == "*" else "." if character == "?" else re.escape(character) for character in name_filter.strip()]
+        return re.compile("".join(parts), re.IGNORECASE | re.DOTALL)
 
     #: The attributes of an element an entry can be about, which are not in a property set.
     ATTRIBUTES: ClassVar[Tuple[str, ...]] = ("GlobalId", "Name", "Tag")
@@ -57,13 +72,14 @@ class SpreadsheetDictionary:
         return cls._cell(sets[property_set][property_name])
 
     @classmethod
-    def sum_of(cls, project_path: Path, index: List[Dict[str, Any]], ifc_class: str, name_pattern: str, property_set: str, property_name: str) -> float:
+    def terms_of(cls, project_path: Path, index: List[Dict[str, Any]], ifc_class: str, name_pattern: str, property_set: str, property_name: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
         """
-        The sum of the quantity of the elements of the federation (the layouts of drawings are not elements) that are of the IFC
-        class and have a name that matches the regular expression, looked for anywhere in the name; ``*`` alone is every element of the class.
+        What a sum adds up: the elements of the federation (the layouts of drawings are not elements) that are of the IFC class and have a name that matches the name
+        filter (``glob_of``; ``*`` alone is every element of the class), each as ``{guid, name, value}`` in the order of their names, and the unit of the quantity
+        (None when it has none).
 
         Raises:
-            ValueError: the expression is not a regular expression, no element matches it, or the quantity of an element is not a number.
+            ValueError: the filter is empty, no element matches it, the quantity of an element is not a number, or the elements have it in different units.
             LookupError: an element that matches has no such quantity.
         """
         import ifcopenshell
@@ -71,27 +87,70 @@ class SpreadsheetDictionary:
         if name_pattern == cls.ALL:
             holders: List[Dict[str, Any]] = [entry for entry in index if entry["layout"] is None and entry["ifc_class"] == ifc_class]
         else:
-            try:
-                expression: "re.Pattern[str]" = re.compile(name_pattern)
-            except re.error as error:
-                raise ValueError(f"{name_pattern!r} is not a regular expression: {error}.") from error
+            expression = cls.glob_of(name_pattern)
             holders = [
                 entry for entry in index
-                if entry["layout"] is None and entry["ifc_class"] == ifc_class and entry["name"] is not None and expression.search(entry["name"]) is not None
+                if entry["layout"] is None and entry["ifc_class"] == ifc_class and entry["name"] is not None and expression.fullmatch(entry["name"]) is not None
             ]
         if not holders:
-            raise ValueError(f"No element of {ifc_class} has a name that matches {name_pattern!r}." if name_pattern != cls.ALL else f"The federation has no element of {ifc_class}.")
+            raise ValueError(f"No element of {ifc_class} has a name that matches {name_pattern!r}: the whole name has to match, with * for any text (such as *{name_pattern.strip('*')}*)." if name_pattern != cls.ALL else f"The federation has no element of {ifc_class}.")
         models: Dict[str, Any] = {}
-        total: float = 0
-        for holder in holders:
+        terms: List[Dict[str, Any]] = []
+        units: Dict[str, Optional[str]] = {}
+        for holder in sorted(holders, key=lambda each: ((each["name"] or "").lower(), each["guid"])):
             if holder["file"] not in models:
                 models[holder["file"]] = ifcopenshell.open(str(project_path / holder["file"]))
-            value: Any = cls.value_of(models[holder["file"]].by_guid(holder["guid"]), property_set, property_name, (project_path / holder["file"]).parent)
+            directory: Path = (project_path / holder["file"]).parent
+            element: Any = models[holder["file"]].by_guid(holder["guid"])
+            value: Any = cls.value_of(element, property_set, property_name, directory)
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise ValueError(f"The {property_name} of the {ifc_class} {holder['name']!r} ({holder['guid']}) is not a number: {value!r}.")
-            total += value
+            units[holder["guid"]] = cls.unit_of(element, property_set, property_name, directory)
+            terms.append({"guid": holder["guid"], "name": holder["name"], "value": value})
+        different: List[str] = sorted({unit or "no unit" for unit in units.values()})
+        if len(different) > 1:
+            raise ValueError(f"The {property_name} of the {ifc_class} elements that match {name_pattern!r} is in different units: {', '.join(different)}.")
+
+        return terms, next(iter(units.values()))
+
+    @classmethod
+    def sum_of(cls, project_path: Path, index: List[Dict[str, Any]], ifc_class: str, name_pattern: str, property_set: str, property_name: str) -> float:
+        """The sum of the quantity of the elements ``terms_of`` says, with the same errors."""
+        total: float = 0
+        for term in cls.terms_of(project_path, index, ifc_class, name_pattern, property_set, property_name)[0]:
+            total += term["value"]
 
         return total
+
+    @classmethod
+    def unit_of(cls, element: Any, property_set: Optional[str], property_name: str, directory: Path) -> Optional[str]:
+        """
+        The symbol of the unit the property of the element is in (``m²``, ``m³``, ``kg``…), as its model says: the unit of the property, or the one the project has for what it
+        measures. An attribute, and a property that is not a quantity with a unit, have none.
+        """
+        import ifcopenshell.util.unit
+
+        if property_set is None:
+            return None
+        definition: Any = None
+        model: Any = element.file
+        for relation in list(getattr(element, "IsDefinedBy", None) or []):
+            if relation.is_a("IfcRelDefinesByProperties") and str(getattr(relation.RelatingPropertyDefinition, "Name", None)) == property_set:
+                definition = relation.RelatingPropertyDefinition
+                break
+        if definition is None:
+            pointed: Tuple[Any, Any] = IfcPropertySetFiles.pointed_definitions(element, directory).get(property_set, (None, None))
+            definition, model = pointed
+        if definition is None:
+            raise LookupError(f"The element {element.GlobalId} has no set {property_set}.")
+        for each in list(getattr(definition, "HasProperties", None) or getattr(definition, "Quantities", None) or []):
+            if each.Name == property_name:
+                unit: Any = ifcopenshell.util.unit.get_property_unit(each, model)
+                if unit is None:
+                    return None
+                symbol: str = ifcopenshell.util.unit.get_unit_symbol(unit)
+                return re.sub(r"(?<=[A-Za-z])([23])", lambda match: "²" if match.group(1) == "2" else "³", symbol)
+        raise LookupError(f"The set {property_set} of the element {element.GlobalId} has no property {property_name}.")
 
     @classmethod
     def rows(cls, project_path: Path, file: str) -> List[List[Any]]:
@@ -101,26 +160,45 @@ class SpreadsheetDictionary:
         Raises:
             LookupError: the workbook is not federated, or an element in the federation lost the property of its entry.
         """
+        return [described["row"] for described in cls.describe(project_path, file)]
+
+    @classmethod
+    def describe(cls, project_path: Path, file: str) -> List[Dict[str, Any]]:
+        """
+        What the dictionary of the workbook says of each entry, in the order of the entries: its ``row`` of the sheet, the ``unit`` the value is in (None when it has none) and,
+        for a sum, the ``terms`` it adds up, ``{guid, name, value}`` each, which are the calculation of the value (None for the entry of an element).
+
+        Raises:
+            LookupError: the workbook is not federated, or an element in the federation lost the property of its entry.
+        """
         import ifcopenshell
 
         spreadsheet: Dict[str, Any] = FederatedSpreadsheets.find(project_path, file)
         index: Dict[str, Dict[str, Any]] = {entry["guid"]: entry for entry in IfcElementIndex.read(project_path)}
         models: Dict[str, Any] = {}
-        rows: List[List[Any]] = []
+        described: List[Dict[str, Any]] = []
         for entry in spreadsheet["entries"]:
             if entry["name_pattern"] is not None:
-                total: float = cls.sum_of(project_path, list(index.values()), entry["ifc_class"], entry["name_pattern"], entry["property_set"], entry["property"])
-                rows.append([None, entry["ifc_class"], cls.sum_label(entry["property_set"], entry["property"], entry["name_pattern"]), total])
+                terms, unit = cls.terms_of(project_path, list(index.values()), entry["ifc_class"], entry["name_pattern"], entry["property_set"], entry["property"])
+                total: float = 0
+                for term in terms:
+                    total += term["value"]
+                row: List[Any] = [None, entry["ifc_class"], cls.sum_label(entry["property_set"], entry["property"], entry["name_pattern"]), total, unit]
+                described.append({"row": row, "unit": unit, "terms": terms})
                 continue
             value: Any = None
+            unit = None
             holder: Optional[Dict[str, Any]] = index.get(entry["guid"])
             if holder is not None:
                 if holder["file"] not in models:
                     models[holder["file"]] = ifcopenshell.open(str(project_path / holder["file"]))
-                value = cls.value_of(models[holder["file"]].by_guid(entry["guid"]), entry["property_set"], entry["property"], (project_path / holder["file"]).parent)
-            rows.append([cls.uri_of(entry["guid"]), entry["ifc_class"], cls.label_of(entry["property_set"], entry["property"]), value])
+                directory: Path = (project_path / holder["file"]).parent
+                element: Any = models[holder["file"]].by_guid(entry["guid"])
+                value = cls.value_of(element, entry["property_set"], entry["property"], directory)
+                unit = cls.unit_of(element, entry["property_set"], entry["property"], directory)
+            described.append({"row": [cls.uri_of(entry["guid"]), entry["ifc_class"], cls.label_of(entry["property_set"], entry["property"]), value, unit], "unit": unit, "terms": None})
 
-        return rows
+        return described
 
     @staticmethod
     def label_of(property_set: Optional[str], property_name: str) -> str:
@@ -129,7 +207,7 @@ class SpreadsheetDictionary:
 
     @staticmethod
     def sum_label(property_set: str, property_name: str, name_pattern: str) -> str:
-        """The text the sheet has for a sum: the quantity that is added up, and the regular expression of the names of the elements."""
+        """The text the sheet has for a sum: the quantity that is added up, and the name filter of the elements."""
         return f"Sum of {property_set}.{property_name} where Name matches {name_pattern}"
 
     @classmethod

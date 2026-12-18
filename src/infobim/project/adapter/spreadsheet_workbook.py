@@ -14,7 +14,7 @@ class SpreadsheetWorkbook:
     """
     What the federation adds to an Excel workbook (.xlsx): one sheet, ``InfoBIM``, with one table, ``InfoBIM``, that holds
     the dictionary of what the federation says to the workbook, one row for each value: the URI of the element, its IFC
-    class, the property and the value. The cells of the workbook point to the cells of that sheet, or look them up in
+    class, the property, the value and the unit the value is in (empty when it has none; it is the last column, so the cells of the first four stay where they were). The cells of the workbook point to the cells of that sheet, or look them up in
     the table, and what the person writes in the workbook is the person's own.
 
     The workbook is changed at the level of its zip: the sheet, its table and the three parts that name them (the list of
@@ -26,7 +26,7 @@ class SpreadsheetWorkbook:
 
     SHEET_NAME: ClassVar[str] = "InfoBIM"
     TABLE_NAME: ClassVar[str] = "InfoBIM"
-    COLUMNS: ClassVar[Tuple[str, ...]] = ("URI", "Class", "Property", "Value")
+    COLUMNS: ClassVar[Tuple[str, ...]] = ("URI", "Class", "Property", "Value", "Unit")
     FIRST_ROW: ClassVar[int] = 2
 
     WORKBOOK_PART: ClassVar[str] = "xl/workbook.xml"
@@ -255,7 +255,7 @@ class SpreadsheetWorkbook:
             'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             f'<dimension ref="A1:{letters[len(cls.COLUMNS) - 1]}{len(table)}"/>'
             '<cols><col min="1" max="1" width="48" customWidth="1"/><col min="2" max="3" width="28" customWidth="1"/>'
-            '<col min="4" max="4" width="24" customWidth="1"/></cols>'
+            '<col min="4" max="4" width="24" customWidth="1"/><col min="5" max="5" width="12" customWidth="1"/></cols>'
             f'<sheetData>{"".join(body)}</sheetData>'
             '<sheetProtection sheet="1" objects="1" scenarios="1"/>'
             '<tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>'

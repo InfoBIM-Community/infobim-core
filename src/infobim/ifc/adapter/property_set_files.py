@@ -43,19 +43,17 @@ class IfcPropertySetFiles:
         return list(sets.values())
 
     @classmethod
-    def pointed(cls, element: Any, directory: Path) -> Dict[str, Dict[str, Any]]:
+    def pointed_definitions(cls, element: Any, directory: Path) -> Dict[str, Tuple[Any, Any]]:
         """
-        The property sets and quantity sets the element points to, read from their files in the directory: each by its name, with its
-        properties by name and value (and ``id``, the number of the set in its file), as ``ifcopenshell.util.element.get_psets`` gives them.
-        A proxy assigned to the element that points to anything else than a set of a file of the directory is not a pointer to a set.
+        The property set definitions the element points to, from their files in the directory: each by its name, with the model that holds it (which has to be kept while the
+        definition is used). A proxy assigned to the element that points to anything else than a set of a file of the directory is not a pointer to a set.
 
         Raises:
             ValueError: the element points to two sets of the same name.
         """
         import ifcopenshell
-        import ifcopenshell.util.element
 
-        sets: Dict[str, Dict[str, Any]] = {}
+        sets: Dict[str, Tuple[Any, Any]] = {}
         for relation in element.file.get_inverse(element):
             if not relation.is_a("IfcRelAssignsToProduct") or relation.RelatingProduct != element:
                 continue
@@ -66,15 +64,29 @@ class IfcPropertySetFiles:
                 path: Path = directory / f"{tag[len(cls.TAG_PREFIX):]}.ifc"
                 if not path.is_file():
                     continue
-                definitions: List[Any] = [item for item in ifcopenshell.open(str(path)).by_type("IfcPropertySetDefinition") if str(item.GlobalId) == tag[len(cls.TAG_PREFIX):]]
+                model: Any = ifcopenshell.open(str(path))
+                definitions: List[Any] = [item for item in model.by_type("IfcPropertySetDefinition") if str(item.GlobalId) == tag[len(cls.TAG_PREFIX):]]
                 if not definitions:
                     continue
                 name: str = str(definitions[0].Name)
                 if name in sets:
                     raise ValueError(f"The element {element.GlobalId} points to two sets named {name}.")
-                sets[name] = ifcopenshell.util.element.get_property_definition(definitions[0])
+                sets[name] = (definitions[0], model)
 
         return sets
+
+    @classmethod
+    def pointed(cls, element: Any, directory: Path) -> Dict[str, Dict[str, Any]]:
+        """
+        The property sets and quantity sets the element points to, read from their files in the directory: each by its name, with its
+        properties by name and value (and ``id``, the number of the set in its file), as ``ifcopenshell.util.element.get_psets`` gives them.
+
+        Raises:
+            ValueError: the element points to two sets of the same name.
+        """
+        import ifcopenshell.util.element
+
+        return {name: ifcopenshell.util.element.get_property_definition(definition) for name, (definition, _model) in cls.pointed_definitions(element, directory).items()}
 
     @classmethod
     def write(cls, project_path: Path, schema: str, definition: Any, directory: Path) -> Path:

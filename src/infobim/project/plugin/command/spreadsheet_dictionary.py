@@ -18,7 +18,7 @@ class ProjectSpreadsheetDictionaryCommand(CliCommandPort):
     """
     List the dictionary of a federated workbook: each entry with the place it has in the sheet ``InfoBIM`` (``row``), the
     element, its class, the property and the value the federation has now (the value is empty when the element left the
-    federation); a sum has no element, and the regular expression of the names of the elements it adds up (``name_pattern``). The project is the one ``--global-id`` selects, or the one the current directory is in.
+    federation); a sum has no element, and the name filter of the names of the elements it adds up (``name_pattern``). The project is the one ``--global-id`` selects, or the one the current directory is in.
     """
 
     METADATA: CliCommandMetadata = CliCommandMetadata(
@@ -92,7 +92,8 @@ class ProjectSpreadsheetDictionaryCommand(CliCommandPort):
         project_path: Path = Path(RequiredParameter.of(context, self.PROJECT_PATH_KEY)).expanduser().resolve()
         file: str = SpreadsheetArguments.workbook(project_path, RequiredParameter.of(context, SpreadsheetArguments.PATH_KEY))
         entries: List[Dict[str, Any]] = FederatedSpreadsheets.find(project_path, file)["entries"]
-        rows: List[List[Any]] = SpreadsheetDictionary.rows(project_path, file)
+        described: List[Dict[str, Any]] = SpreadsheetDictionary.describe(project_path, file)
+        rows: List[List[Any]] = [each["row"] for each in described]
 
         return CommandResponse(
             title="Spreadsheet Dictionary",
@@ -110,8 +111,10 @@ class ProjectSpreadsheetDictionaryCommand(CliCommandPort):
                         "property": entry["property"],
                         "name_pattern": entry["name_pattern"],
                         "value": row[3],
+                        "unit": each["unit"],
+                        "terms": each["terms"],
                     }
-                    for entry, row in zip(entries, rows)
+                    for entry, row, each in zip(entries, rows, described)
                 ],
             },
         )
