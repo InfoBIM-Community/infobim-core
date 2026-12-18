@@ -15,7 +15,7 @@ class FederatedSpreadsheets:
 
     A federated workbook is a ``FederatedSpreadsheet`` resource: the file it is in (relative to the project) and its
     entries. An entry is a ``SpreadsheetEntry``: the place it has in the dictionary of the workbook (``index``, from one,
-    in the order the entries were made, and never changed), the element it is about, by its GlobalId and its IFC class
+    in the order the entries were made, and never changed, even when an entry before it is removed), the element it is about, by its GlobalId and its IFC class
     when it was made, and the property the value is of: an attribute of the element, or a property of one of its property
     sets; or a sum: the sum of a quantity (a property of a property set or quantity set) of the elements of an IFC class whose
     name matches a regular expression (``namePattern``), with no element. The dictionary of a workbook is what this file says: the sheet of the workbook is written from it, and what a
@@ -94,6 +94,28 @@ class FederatedSpreadsheets:
         cls._save(project_path, graph)
 
     @classmethod
+    def unfederate(cls, project_path: Path, file: str) -> int:
+        """
+        Take the workbook out of the federation, with its dictionary, and say how many entries it had. The workbook, and the sheet of it that
+        the dictionary was written in, are not changed: they are the person's.
+
+        Raises:
+            LookupError: the workbook is not federated.
+        """
+        spreadsheet: Dict[str, Any] = cls.find(project_path, file)
+        graph: Graph = cls._graph(project_path)
+        ns: Namespace = Namespace(ProjectContract.INFOBIM_NAMESPACE)
+        owner: URIRef = next(
+            subject for subject in graph.subjects(ns["file"], Literal(file)) if (subject, RDF.type, ns[cls.SPREADSHEET_CLASS]) in graph
+        )
+        for entry in list(graph.subjects(ns["spreadsheet"], owner)):
+            graph.remove((entry, None, None))
+        graph.remove((owner, None, None))
+        cls._save(project_path, graph)
+
+        return len(spreadsheet["entries"])
+
+    @classmethod
     def add_entry(cls, project_path: Path, file: str, guid: str, ifc_class: str, property_set: Optional[str], property_name: str) -> int:
         """
         Add an entry to the dictionary of the workbook, after the ones it has, and return its index.
@@ -140,6 +162,26 @@ class FederatedSpreadsheets:
         cls._save(project_path, graph)
 
         return index
+
+    @classmethod
+    def remove_entry(cls, project_path: Path, file: str, index: int) -> None:
+        """
+        Remove the entry of the dictionary of the workbook that has the index. The other entries keep their index, so the
+        row of each one in the sheet stays where it is, and the row of the removed one is left empty.
+
+        Raises:
+            LookupError: the workbook is not federated, or has no entry with the index.
+        """
+        spreadsheet: Dict[str, Any] = cls.find(project_path, file)
+        if not any(entry["index"] == index for entry in spreadsheet["entries"]):
+            raise LookupError(f"The dictionary of {file} has no entry with the index {index}.")
+        graph: Graph = cls._graph(project_path)
+        ns: Namespace = Namespace(ProjectContract.INFOBIM_NAMESPACE)
+        owner: URIRef = next(
+            subject for subject in graph.subjects(ns["file"], Literal(file)) if (subject, RDF.type, ns[cls.SPREADSHEET_CLASS]) in graph
+        )
+        graph.remove((URIRef(f"{owner}/entry/{index}"), None, None))
+        cls._save(project_path, graph)
 
     @classmethod
     def _new_entry(cls, graph: Graph, ns: Namespace, spreadsheet: Dict[str, Any], file: str, ifc_class: str) -> Tuple[int, URIRef]:

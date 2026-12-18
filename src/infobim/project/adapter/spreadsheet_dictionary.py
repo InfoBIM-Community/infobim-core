@@ -14,13 +14,16 @@ class SpreadsheetDictionary:
     (``FederatedSpreadsheets``): the URI of the element, its IFC class, the property and the value the federation has now.
 
     An entry can be a sum instead: the sum of a quantity of the elements of an IFC class whose name matches a regular expression,
-    as the federation has them now. Its row has no URI, the class, the text ``Sum of <set>.<quantity> where Name matches <expression>``,
+    as the federation has them now. Its row has no URI, the class, the text ``Sum of <set>.<quantity> where Name matches <expression>`` (``where Name matches *`` for every element),
     and the sum.
 
     The URI and the class are the ones the entry was made with, and the property is the one of the entry, so the row of an
-    entry is the same for ever, and an element that left the federation leaves its row with no value. The value is what the
+    entry is the same for ever (when an entry is removed its row is left empty), and an element that left the federation leaves its row with no value. The value is what the
     element of the federation says: a number when the value is one, else the text.
     """
+
+    #: The expression that stands for every element of the class, named or not; any other is a regular expression.
+    ALL: ClassVar[str] = "*"
 
     #: The attributes of an element an entry can be about, which are not in a property set.
     ATTRIBUTES: ClassVar[Tuple[str, ...]] = ("GlobalId", "Name", "Tag")
@@ -57,7 +60,7 @@ class SpreadsheetDictionary:
     def sum_of(cls, project_path: Path, index: List[Dict[str, Any]], ifc_class: str, name_pattern: str, property_set: str, property_name: str) -> float:
         """
         The sum of the quantity of the elements of the federation (the layouts of drawings are not elements) that are of the IFC
-        class and have a name that matches the regular expression, looked for anywhere in the name.
+        class and have a name that matches the regular expression, looked for anywhere in the name; ``*`` alone is every element of the class.
 
         Raises:
             ValueError: the expression is not a regular expression, no element matches it, or the quantity of an element is not a number.
@@ -65,16 +68,19 @@ class SpreadsheetDictionary:
         """
         import ifcopenshell
 
-        try:
-            expression: "re.Pattern[str]" = re.compile(name_pattern)
-        except re.error as error:
-            raise ValueError(f"{name_pattern!r} is not a regular expression: {error}.") from error
-        holders: List[Dict[str, Any]] = [
-            entry for entry in index
-            if entry["layout"] is None and entry["ifc_class"] == ifc_class and entry["name"] is not None and expression.search(entry["name"]) is not None
-        ]
+        if name_pattern == cls.ALL:
+            holders: List[Dict[str, Any]] = [entry for entry in index if entry["layout"] is None and entry["ifc_class"] == ifc_class]
+        else:
+            try:
+                expression: "re.Pattern[str]" = re.compile(name_pattern)
+            except re.error as error:
+                raise ValueError(f"{name_pattern!r} is not a regular expression: {error}.") from error
+            holders = [
+                entry for entry in index
+                if entry["layout"] is None and entry["ifc_class"] == ifc_class and entry["name"] is not None and expression.search(entry["name"]) is not None
+            ]
         if not holders:
-            raise ValueError(f"No element of {ifc_class} has a name that matches {name_pattern!r}.")
+            raise ValueError(f"No element of {ifc_class} has a name that matches {name_pattern!r}." if name_pattern != cls.ALL else f"The federation has no element of {ifc_class}.")
         models: Dict[str, Any] = {}
         total: float = 0
         for holder in holders:
@@ -128,9 +134,13 @@ class SpreadsheetDictionary:
 
     @classmethod
     def write(cls, project_path: Path, file: str) -> int:
-        """Write the sheet of the workbook from the dictionary, what it had put back; returns the number of rows."""
+        """Write the sheet of the workbook from the dictionary, what it had put back; returns the number of entries."""
+        entries: List[Dict[str, Any]] = FederatedSpreadsheets.find(project_path, file)["entries"]
         rows: List[List[Any]] = cls.rows(project_path, file)
-        SpreadsheetWorkbook.write(project_path / file, rows)
+        by_index: Dict[int, List[Any]] = {entry["index"]: row for entry, row in zip(entries, rows)}
+        # An entry that was removed leaves its row empty, so the rows of the other entries stay where Excel points to them.
+        sheet: List[List[Any]] = [by_index.get(index, [None] * len(SpreadsheetWorkbook.COLUMNS)) for index in range(1, max(by_index, default=0) + 1)]
+        SpreadsheetWorkbook.write(project_path / file, sheet)
 
         return len(rows)
 

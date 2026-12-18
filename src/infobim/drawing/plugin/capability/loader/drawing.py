@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any, ClassVar, Dict, List, Tuple
+from typing import Any, ClassVar, Dict, List, Set, Tuple
 
 from ontobdc.cli.domain.port.context import CliContextPort
 from ontobdc.shared.adapter.capability import DataLoaderCapability
@@ -8,10 +8,14 @@ from ontobdc.shared.domain.model.capability import CapabilityMetadata
 from ontobdc.storage.adapter.crate import ContainerRoCrate
 
 from infobim.drawing.adapter.tree import DrawingTree
+from infobim.ifc.adapter.element_index import IfcElementIndex
 
 
 class ContainerDrawingsDataLoaderCapability(DataLoaderCapability):
-    """Load the drawings branch declared by a container's RO-Crate."""
+    """
+    Load the drawings branch of a container: the DWG and DXF files its RO-Crate states, and the PDFs and images the federation has
+    drawings of (a federated page of one, as the index of the federated elements says it) that the RO-Crate still states.
+    """
 
     CAPABILITY_ID: ClassVar[str] = (
         "org.infobim.drawing.plugin.capability.loader.container"
@@ -76,8 +80,14 @@ class ContainerDrawingsDataLoaderCapability(DataLoaderCapability):
 
     @classmethod
     def _drawings_of(cls, container_path: Path) -> List[str]:
+        paper: Set[str] = {
+            entry["layout"]["drawing"]
+            for entry in IfcElementIndex.read(container_path)
+            if entry["layout"] is not None and not entry["layout"]["drawing"].lower().endswith(cls.DRAWING_SUFFIXES)
+        }
+
         return [
             file_path
             for file_path in ContainerRoCrate.file_paths(container_path)
-            if file_path.lower().endswith(cls.DRAWING_SUFFIXES)
+            if file_path.lower().endswith(cls.DRAWING_SUFFIXES) or file_path in paper
         ]

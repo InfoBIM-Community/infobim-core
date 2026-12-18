@@ -14,11 +14,11 @@ from infobim.project.adapter.federated_target import FederatedTarget
 
 class ProjectFederatedDeleteCommand(CliCommandPort):
     """
-    Delete an element from the federation of an InfoBIM project.
+    Delete elements from the federation of an InfoBIM project.
 
-    The element is named by its GlobalId, ``--guid``; the file of the federation that holds it is found by the index of the
-    elements. The element is taken out of the index, which takes it out of the tree of the federation and of what is joined
-    under its place, and its file of ``payload/federated`` is deleted. A layout of a drawing is an element too: deleting it
+    The elements are named by their GlobalIds, ``--guid``, one or several separated by commas; the file of the federation that holds each is
+    found by the index of the elements. The elements are taken out of the index, which takes them out of the tree of the federation and of what is
+    joined under their place, and their files of ``payload/federated`` are deleted. Nothing is deleted unless every one of them can be. A layout of a drawing is an element too: deleting it
     makes the layout not federated. Only the federation is changed: the model, or the drawing, the element was federated from is
     left as it is, and federating it again makes the element again, as it was in the original, not as it was changed in the
     federation (a move, for one). The project is the one ``--global-id`` selects, or the one the current directory is in.
@@ -45,13 +45,13 @@ class ProjectFederatedDeleteCommand(CliCommandPort):
                 "accepts": ["--guid"],
                 "valued": True,
                 "parameter": "ifc_element_guid",
-                "description": "The GlobalId of the federated element, or of the annotation of the federated layout, to delete.",
+                "description": "The GlobalId of the federated element, or of the annotation of the federated layout, to delete; several, separated by commas, are deleted together.",
                 "type": "str",
             },
             {
                 "accepts": ["--delete-federated"],
                 "description": "Delete an element from the federation of the project.",
-                "usage": "infobim project --delete-federated --guid <element-global-id> [--global-id <project-global-id>]",
+                "usage": "infobim project --delete-federated --guid <element-global-id>[,<element-global-id>...] [--global-id <project-global-id>]",
             },
         ],
     )
@@ -88,31 +88,43 @@ class ProjectFederatedDeleteCommand(CliCommandPort):
 
     def run(self) -> CommandResponse:
         """
-        Take the element out of the index, and delete its file.
+        Take the elements out of the index, and delete their files.
 
         Raises:
-            LookupError: the federation has not exactly one element with the GlobalId.
-            ValueError: the file the index says the element is in is not an IFC file of the federation directory.
-            FileNotFoundError: the file of the element is in the index and is not in the project.
+            LookupError: the federation has not exactly one element with one of the GlobalIds.
+            ValueError: no GlobalId was given, one is given twice, or the file the index says an element is in is not an IFC file of the federation directory.
+            FileNotFoundError: the file of an element is in the index and is not in the project.
         """
         context: Any = self._request.context
         project_path: Path = Path(RequiredParameter.of(context, self.PROJECT_PATH_KEY)).expanduser().resolve()
-        guid: str = RequiredParameter.of(context, "ifc_element_guid")
+        guids: List[str] = [guid.strip() for guid in RequiredParameter.of(context, "ifc_element_guid").split(",")]
+        if not all(guids) or len(set(guids)) != len(guids):
+            raise ValueError(f"The GlobalIds to delete have to be one or several different ones, separated by commas: {guids}")
         # What is deleted is only what the index says is an IFC file of the federation: the checks are made before anything is.
-        file: Path = FederatedTarget.file_of(project_path, guid)
-        entry: Dict[str, Any] = next(each for each in IfcElementIndex.read(project_path) if each["guid"] == guid)
+        files: List[Path] = [FederatedTarget.file_of(project_path, guid) for guid in guids]
+        entries: Dict[str, Dict[str, Any]] = {each["guid"]: each for each in IfcElementIndex.read(project_path)}
         # The index first: an element in the index whose file is gone cannot be opened, and a file the index does not have is only space on the disk.
-        IfcElementIndex.remove(project_path, guid)
-        file.unlink()
+        IfcElementIndex.remove(project_path, guids)
+        for file in files:
+            file.unlink()
 
         return CommandResponse(
-            title="Federated Element Deleted",
-            description=f"The element {guid} is no longer in the federation of «{project_path.name}».",
+            title="Federated Element Deleted" if len(guids) == 1 else "Federated Elements Deleted",
+            description=(
+                f"The element {guids[0]} is no longer in the federation of «{project_path.name}»."
+                if len(guids) == 1
+                else f"{len(guids)} elements are no longer in the federation of «{project_path.name}»."
+            ),
             content={
-                "guid": guid,
-                "name": entry["name"],
-                "ifc_class": entry["ifc_class"],
-                "file": file.relative_to(project_path).as_posix(),
+                "elements": [
+                    {
+                        "guid": guid,
+                        "name": entries[guid]["name"],
+                        "ifc_class": entries[guid]["ifc_class"],
+                        "file": file.relative_to(project_path).as_posix(),
+                    }
+                    for guid, file in zip(guids, files)
+                ],
             },
         )
 

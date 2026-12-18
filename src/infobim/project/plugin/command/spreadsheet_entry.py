@@ -18,7 +18,7 @@ from infobim.project.adapter.spreadsheet_workbook import SpreadsheetWorkbook
 class ProjectSpreadsheetEntryCommand(CliCommandPort):
     """
     Add an entry to the dictionary of a federated workbook: a value of a federated element, by the element and the property.
-    The entry takes the row after the last of the sheet ``InfoBIM``, and keeps it for ever: the dictionary only grows, and
+    The entry takes the row after the last of the sheet ``InfoBIM``, and keeps it until the entry is removed: the entries keep their rows, and
     what is written in the sheet by a person is put back when the sheet is written again. The element has to be in the
     federation and to have the property, and the dictionary cannot have the same value twice. The project is the one
     ``--global-id`` selects, or the one the current directory is in.

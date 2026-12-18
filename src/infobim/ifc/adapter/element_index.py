@@ -100,22 +100,24 @@ class IfcElementIndex:
         graph.serialize(destination=str(target), format="turtle")
 
     @classmethod
-    def remove(cls, project_path: Path, guid: str) -> None:
+    def remove(cls, project_path: Path, guids: List[str]) -> None:
         """
-        Take the element out of the index, with the whole of what the index says of it.
+        Take the elements out of the index, with the whole of what the index says of each, in one writing of it.
 
         Raises:
-            LookupError: the index has no element with the GlobalId.
+            LookupError: the index has no element with one of the GlobalIds; then none is taken out.
         """
         ns: Namespace = Namespace(ProjectContract.INFOBIM_NAMESPACE)
         target: Path = cls.path(project_path)
         graph: Graph = Graph()
         if target.is_file():
             graph.parse(str(target), format="turtle")
-        subject: URIRef = URIRef(cls.SUBJECT_BASE + guid)
-        if (subject, RDF.type, ns[cls.CLASS]) not in graph:
-            raise LookupError(f"The index of the federation has no element {guid}.")
-        graph.remove((subject, None, None))
+        subjects: List[URIRef] = [URIRef(cls.SUBJECT_BASE + guid) for guid in guids]
+        for guid, subject in zip(guids, subjects):
+            if (subject, RDF.type, ns[cls.CLASS]) not in graph:
+                raise LookupError(f"The index of the federation has no element {guid}.")
+        for subject in subjects:
+            graph.remove((subject, None, None))
         graph.serialize(destination=str(target), format="turtle")
 
     @staticmethod

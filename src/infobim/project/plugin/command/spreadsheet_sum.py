@@ -59,7 +59,7 @@ class ProjectSpreadsheetSumCommand(CliCommandPort):
                 "accepts": ["--name-pattern"],
                 "valued": True,
                 "parameter": "spreadsheet_name_pattern",
-                "description": "A regular expression, looked for anywhere in the name of the elements: only the ones whose name matches are added up.",
+                "description": "A regular expression, looked for anywhere in the name of the elements: only the ones whose name matches are added up. ``*`` alone is every element of the class.",
                 "type": "str",
             },
             {

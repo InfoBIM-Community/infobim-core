@@ -2,7 +2,7 @@ import json
 import math
 import uuid
 from pathlib import Path
-from typing import Any, ClassVar, Dict, List, NamedTuple, Optional, Set, Tuple
+from typing import Any, Callable, ClassVar, Dict, List, NamedTuple, Optional, Set, Tuple
 
 import ezdxf
 from ezdxf import units as dxf_units
@@ -174,12 +174,67 @@ class FederatedDrawingViews:
         # Written under another name, and taken as the file of the layout only when it is valid: a file that is not is never the one the index says.
         pending: Path = ifc.with_name(ifc.name + ".tmp")
         try:
-            cls._annotate(container, storey_file, pending, storey, title, layout, regions, document, path, guid)
+            cls._annotate(
+                container, storey_file, pending, storey, title, layout, regions, path, guid,
+                lambda metres_per_unit: cls._to_ifc_units(document, metres_per_unit),
+                lambda: cls._sheet_scale(document, layout, regions),
+            )
             IfcFileValidation.check(pending)
             pending.replace(ifc)
         finally:
             pending.unlink(missing_ok=True)
         cls._index(container, ifc, guid, path, layout)
+        return ifc
+
+    @classmethod
+    def federate_paper(
+        cls, container: Path, file: Path, identification: str, title: str, storey: str, denominator: int, paper_width_mm: float, paper_height_mm: float,
+    ) -> Path:
+        """
+        Put a page of a PDF, or an image, in the federation as a layout is put: the same annotation, in the storey, that refers to the file by its
+        path from the root of the project and to only that page by the identification of the reference (the number of the page, ``1`` for an image),
+        indexed as a layout of the file. What it frames is the paper, ``paper_width_mm`` by ``paper_height_mm`` of paper, drawn at ``1:denominator``,
+        so it takes ``denominator`` times that of the building, from its lower left corner, and it says that scale in its ``EPset_Drawing``.
+
+        Raises:
+            FileNotFoundError: the file is not in the project, or the file of the storey is not.
+            LookupError: as ``federate`` raises it.
+            ValueError: the file is not in the project, the size of the paper is not above zero, the storey is not one of the federation, the
+                project declares no length unit, or the file made is not valid.
+        """
+        if container not in file.parents:
+            raise ValueError(f"The drawing {file} is not in the project {container}.")
+        if not file.is_file():
+            raise FileNotFoundError(f"The drawing {file} is not in the project.")
+        for size in (paper_width_mm, paper_height_mm):
+            if not (math.isfinite(size) and size > 0):
+                raise ValueError(f"The size of the paper has to be above zero: {paper_width_mm} by {paper_height_mm} mm.")
+        entries: List[Dict[str, Any]] = [entry for entry in IfcStoreyIndex.read(container) if entry["guid"] == storey]
+        if len(entries) != 1:
+            raise ValueError(f"{storey!r} is not a storey of the federation.")
+        storey_file: Path = container / entries[0]["file"]
+        if not storey_file.is_file():
+            raise FileNotFoundError(f"The file of the storey {storey} is not in the project: {storey_file}")
+
+        # The unit of what is placed is the millimetre of the building, so that the corner of the paper is the origin of the drawing.
+        regions: List[Region] = [Region(0.0, 0.0, paper_width_mm * denominator, paper_height_mm * denominator, None)]
+        directory: Path = federated_directory(container)
+        directory.mkdir(parents=True, exist_ok=True)
+        guid: str = cls._guid(storey, TransformationPayloadPath.identifier_for(file), identification)
+        ifc: Path = directory / f"{guid}.ifc"
+        path: str = file.relative_to(container).as_posix()
+        pending: Path = ifc.with_name(ifc.name + ".tmp")
+        try:
+            cls._annotate(
+                container, storey_file, pending, storey, title, identification, regions, path, guid,
+                lambda metres_per_unit: 0.001 / metres_per_unit,
+                lambda: f"1:{denominator}",
+            )
+            IfcFileValidation.check(pending)
+            pending.replace(ifc)
+        finally:
+            pending.unlink(missing_ok=True)
+        cls._index(container, ifc, guid, path, identification)
         return ifc
 
     @staticmethod
@@ -211,8 +266,13 @@ class FederatedDrawingViews:
     @classmethod
     def _annotate(
         cls, container: Path, storey_file: Path, destination: Path, storey_guid: str, title: str, layout: str,
-        regions: List[Region], document: Any, drawing: str, guid: str,
+        regions: List[Region], drawing: str, guid: str,
+        to_ifc_units: Callable[[float], float], sheet_scale_of: Callable[[], Optional[str]],
     ) -> None:
+        """
+        Write the IFC file of the annotation. ``to_ifc_units`` says how many IFC length units one unit of the drawing is, from how many
+        metres one IFC length unit is, and ``sheet_scale_of`` the scale of the whole sheet, ``1:100``, or none when there is none to say.
+        """
         import ifcopenshell
         import ifcopenshell.api
         import ifcopenshell.guid
@@ -228,7 +288,7 @@ class FederatedDrawingViews:
         if ifcopenshell.util.unit.get_project_unit(model, "LENGTHUNIT") is None:
             raise ValueError("The project declares no length unit, so the layout cannot be placed in an IFC file.")
         metres_per_unit: float = ifcopenshell.util.unit.calculate_unit_scale(model)
-        scale: float = cls._to_ifc_units(document, metres_per_unit)
+        scale: float = to_ifc_units(metres_per_unit)
         scaled: List[Tuple[float, float, float, float]] = [
             (region.min_x * scale, region.min_y * scale, region.max_x * scale, region.max_y * scale) for region in regions
         ]
@@ -281,7 +341,7 @@ class FederatedDrawingViews:
         model.createIfcRelAssociatesDocument(
             ifcopenshell.guid.new(), None, None, None, [annotation], reference
         )
-        sheet_scale: Optional[str] = cls._sheet_scale(document, layout, regions)
+        sheet_scale: Optional[str] = sheet_scale_of()
         if sheet_scale is not None:
             cls._say_scale(model, annotation, sheet_scale)
         model.write(str(destination))
