@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any, ClassVar, Dict, List
+from typing import Any, ClassVar, Dict, List, Optional
 
 from ontobdc.cli.domain.model.command import CliCommandMetadata
 from ontobdc.cli.domain.port.command import CliCommandPort
@@ -13,6 +13,7 @@ from infobim.ifc.adapter.element_index import IfcElementIndex
 from infobim.ifc.adapter.element_property_sets import IfcElementPropertySets
 from infobim.ifc.adapter.term_labels import IfcTermLabels
 from infobim.project.adapter.contract import ProjectGuard
+from infobim.project.adapter.spreadsheet_dictionary import SpreadsheetDictionary
 
 
 class ProjectFederatedEntitiesCommand(CliCommandPort):
@@ -138,6 +139,7 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
                 "name": str(element.Name or ""),
                 "tag": str(getattr(element, "Tag", None) or ""),
             })
+            units: Dict[str, Dict[str, Optional[str]]] = SpreadsheetDictionary.units_of(element, directory)
             set_fields.append([
                 {
                     "name": prop["name"],
@@ -146,6 +148,7 @@ class ProjectFederatedEntitiesCommand(CliCommandPort):
                     "groupLabels": property_set["labels"],
                     "editable": True,
                     "values": prop["values"],
+                    "unit": units[property_set["name"]][prop["name"]],
                 }
                 for property_set in IfcElementPropertySets.read_federated(element, directory)
                 for prop in property_set["properties"]

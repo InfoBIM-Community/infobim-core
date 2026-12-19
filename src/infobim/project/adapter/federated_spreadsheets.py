@@ -39,7 +39,7 @@ class FederatedSpreadsheets:
     def read(cls, project_path: Path) -> List[Dict[str, Any]]:
         """
         The federated workbooks, by file: each one as ``{file, entries}``, the entries in the order of their index, each
-        as ``{index, guid, ifc_class, property_set, property, name_pattern}`` (``property_set`` is None for an attribute; for a
+        as ``{index, guid, ifc_class, property_set, property, name_pattern, unit}`` (``unit`` is the one the person chose when the model had none, else None; ``property_set`` is None for an attribute; for a
         sum, ``name_pattern`` is the name filter and ``guid`` is None, else ``name_pattern`` is None). A project with no file has no workbook federated.
         """
         graph: Graph = cls._graph(project_path)
@@ -50,6 +50,7 @@ class FederatedSpreadsheets:
             for entry in graph.subjects(ns["spreadsheet"], subject):
                 group: Any = graph.value(entry, ns["propertySet"])
                 pattern: Any = graph.value(entry, ns["namePattern"])
+                unit: Any = graph.value(entry, ns["unit"])
                 entries.append({
                     "index": int(graph.value(entry, ns["index"])),
                     "guid": None if pattern is not None else str(graph.value(entry, ns["globalId"])),
@@ -57,6 +58,7 @@ class FederatedSpreadsheets:
                     "property_set": None if group is None else str(group),
                     "property": str(graph.value(entry, ns["property"])),
                     "name_pattern": None if pattern is None else str(pattern),
+                    "unit": None if unit is None else str(unit),
                 })
             spreadsheets.append({"file": str(graph.value(subject, ns["file"])), "entries": sorted(entries, key=lambda item: item["index"])})
 
@@ -116,7 +118,7 @@ class FederatedSpreadsheets:
         return len(spreadsheet["entries"])
 
     @classmethod
-    def add_entry(cls, project_path: Path, file: str, guid: str, ifc_class: str, property_set: Optional[str], property_name: str) -> int:
+    def add_entry(cls, project_path: Path, file: str, guid: str, ifc_class: str, property_set: Optional[str], property_name: str, unit: Optional[str]) -> int:
         """
         Add an entry to the dictionary of the workbook, after the ones it has, and return its index.
 
@@ -135,12 +137,14 @@ class FederatedSpreadsheets:
         if property_set is not None:
             graph.add((entry_subject, ns["propertySet"], Literal(property_set)))
         graph.add((entry_subject, ns["property"], Literal(property_name)))
+        if unit is not None:
+            graph.add((entry_subject, ns["unit"], Literal(unit)))
         cls._save(project_path, graph)
 
         return index
 
     @classmethod
-    def add_sum(cls, project_path: Path, file: str, ifc_class: str, name_pattern: str, property_set: str, property_name: str) -> int:
+    def add_sum(cls, project_path: Path, file: str, ifc_class: str, name_pattern: str, property_set: str, property_name: str, unit: Optional[str]) -> int:
         """
         Add a sum to the dictionary of the workbook, after the entries it has, and return its index: the sum of the quantity of
         the elements of the IFC class whose name matches the name filter.
@@ -159,6 +163,8 @@ class FederatedSpreadsheets:
         graph.add((entry_subject, ns["namePattern"], Literal(name_pattern)))
         graph.add((entry_subject, ns["propertySet"], Literal(property_set)))
         graph.add((entry_subject, ns["property"], Literal(property_name)))
+        if unit is not None:
+            graph.add((entry_subject, ns["unit"], Literal(unit)))
         cls._save(project_path, graph)
 
         return index

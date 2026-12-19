@@ -77,9 +77,16 @@ class ProjectSpreadsheetSumCommand(CliCommandPort):
                 "type": "str",
             },
             {
+                "accepts": ["--unit"],
+                "valued": True,
+                "parameter": "spreadsheet_unit",
+                "description": "The unit the value is in (such as m³), for a value whose model gives it none. A model that has the unit keeps it, and the unit is not given.",
+                "type": "str",
+            },
+            {
                 "accepts": ["--spreadsheet-sum"],
                 "description": "Add the sum of a quantity of the federation to the dictionary of a federated Excel workbook.",
-                "usage": "infobim project --spreadsheet-sum --spreadsheet-path <workbook.xlsx> --ifc-class <class> --name-pattern <filter> --property <name> --property-set <name> [--global-id <project-global-id>]",
+                "usage": "infobim project --spreadsheet-sum --spreadsheet-path <workbook.xlsx> --ifc-class <class> --name-pattern <filter> --property <name> --property-set <name> [--unit <symbol>] [--global-id <project-global-id>]",
             },
         ],
     )
@@ -117,8 +124,8 @@ class ProjectSpreadsheetSumCommand(CliCommandPort):
         Add the sum and write the sheet.
 
         Raises:
-            LookupError: the workbook is not federated, or an element that matches has not the quantity.
-            ValueError: the filter is empty, no element matches it, the quantity of an element is not a number, or the dictionary has the sum already.
+            LookupError: the workbook is not federated.
+            ValueError: the filter is empty, no element matches it, none that matches has the quantity, the quantity of an element is not a number, the dictionary has the sum already, or the unit is given for a quantity whose model has it.
         """
         context: Any = self._request.context
         project_path: Path = Path(RequiredParameter.of(context, self.PROJECT_PATH_KEY)).expanduser().resolve()
@@ -128,11 +135,13 @@ class ProjectSpreadsheetSumCommand(CliCommandPort):
         name_pattern: str = RequiredParameter.of(context, "spreadsheet_name_pattern")
         property_name: str = RequiredParameter.of(context, "spreadsheet_property")
         property_set: str = RequiredParameter.of(context, "spreadsheet_property_set")
+        given: Any = RequiredParameter.optional(context, "spreadsheet_unit")
         FederatedSpreadsheets.find(project_path, file)
         # The sum is made before the entry is: a sum the federation cannot answer is never kept.
-        terms, unit = SpreadsheetDictionary.terms_of(project_path, IfcElementIndex.read(project_path), ifc_class, name_pattern, property_set, property_name)
-        total: float = sum(term["value"] for term in terms)
-        index: int = FederatedSpreadsheets.add_sum(project_path, file, ifc_class, name_pattern, property_set, property_name)
+        terms, model_unit = SpreadsheetDictionary.terms_of(project_path, IfcElementIndex.read(project_path), ifc_class, name_pattern, property_set, property_name)
+        unit: Any = SpreadsheetDictionary.chosen_unit(model_unit, given, property_name)
+        total: float = sum(term["value"] or 0 for term in terms)
+        index: int = FederatedSpreadsheets.add_sum(project_path, file, ifc_class, name_pattern, property_set, property_name, unit)
         SpreadsheetDictionary.write(project_path, file)
         row: int = index + SpreadsheetWorkbook.FIRST_ROW - 1
 
@@ -144,10 +153,10 @@ class ProjectSpreadsheetSumCommand(CliCommandPort):
 
     @staticmethod
     def _matches(scoped_args: List[str]) -> bool:
-        """Whether these scoped args are the command: --spreadsheet-sum, --spreadsheet-path, --ifc-class, --name-pattern, --property and --property-set with a value, and optionally --global-id with a value."""
+        """Whether these scoped args are the command: --spreadsheet-sum, --spreadsheet-path, --ifc-class, --name-pattern, --property and --property-set with a value, and optionally --unit and --global-id with a value."""
         return SpreadsheetArguments.matches(
             scoped_args,
             ProjectSpreadsheetSumCommand.ACTION_FLAG,
             required=(SpreadsheetArguments.PATH_FLAG, "--ifc-class", "--name-pattern", "--property", "--property-set"),
-            optional=(),
+            optional=("--unit",),
         )

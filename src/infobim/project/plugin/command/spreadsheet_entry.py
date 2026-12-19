@@ -70,9 +70,16 @@ class ProjectSpreadsheetEntryCommand(CliCommandPort):
                 "type": "str",
             },
             {
+                "accepts": ["--unit"],
+                "valued": True,
+                "parameter": "spreadsheet_unit",
+                "description": "The unit the value is in (such as m³), for a value whose model gives it none. A model that has the unit keeps it, and the unit is not given.",
+                "type": "str",
+            },
+            {
                 "accepts": ["--spreadsheet-entry"],
                 "description": "Add a value of the federation to the dictionary of a federated Excel workbook.",
-                "usage": "infobim project --spreadsheet-entry --spreadsheet-path <workbook.xlsx> --guid <element-global-id> --property <name> [--property-set <name>] [--global-id <project-global-id>]",
+                "usage": "infobim project --spreadsheet-entry --spreadsheet-path <workbook.xlsx> --guid <element-global-id> --property <name> [--property-set <name>] [--unit <symbol>] [--global-id <project-global-id>]",
             },
         ],
     )
@@ -111,7 +118,7 @@ class ProjectSpreadsheetEntryCommand(CliCommandPort):
 
         Raises:
             LookupError: the workbook is not federated, the element is not in the federation, or it has not the property.
-            ValueError: the dictionary has the value already.
+            ValueError: the dictionary has the value already, or the unit is given for an attribute or for a value whose model has it.
         """
         context: Any = self._request.context
         project_path: Path = Path(RequiredParameter.of(context, self.PROJECT_PATH_KEY)).expanduser().resolve()
@@ -121,6 +128,7 @@ class ProjectSpreadsheetEntryCommand(CliCommandPort):
         guid: str = RequiredParameter.of(context, "ifc_element_guid")
         property_name: str = RequiredParameter.of(context, "spreadsheet_property")
         property_set: Any = RequiredParameter.optional(context, "spreadsheet_property_set")
+        given: Any = RequiredParameter.optional(context, "spreadsheet_unit")
         FederatedSpreadsheets.find(project_path, file)
         holders: List[Dict[str, Any]] = [entry for entry in IfcElementIndex.read(project_path) if entry["guid"] == guid]
         if len(holders) != 1:
@@ -129,16 +137,19 @@ class ProjectSpreadsheetEntryCommand(CliCommandPort):
         model: Any = ifcopenshell.open(str(project_path / holders[0]["file"]))
         element: Any = model.by_guid(guid)
         value: Any = SpreadsheetDictionary.value_of(element, property_set, property_name, (project_path / holders[0]["file"]).parent)
-        index: int = FederatedSpreadsheets.add_entry(project_path, file, guid, holders[0]["ifc_class"], property_set, property_name)
+        if property_set is None and given is not None:
+            raise ValueError(f"The attribute {property_name} has no unit: do not give one.")
+        unit: Any = SpreadsheetDictionary.chosen_unit(SpreadsheetDictionary.unit_of(element, property_set, property_name, (project_path / holders[0]["file"]).parent), given, property_name)
+        index: int = FederatedSpreadsheets.add_entry(project_path, file, guid, holders[0]["ifc_class"], property_set, property_name, unit)
         SpreadsheetDictionary.write(project_path, file)
 
         return CommandResponse(
             title="Spreadsheet Entry Added",
             description=f"The value of {SpreadsheetDictionary.label_of(property_set, property_name)} of {guid} is in the row {index + SpreadsheetWorkbook.FIRST_ROW - 1} of {file}.",
-            content={"file": file, "row": index + SpreadsheetWorkbook.FIRST_ROW - 1, "guid": guid, "value": value},
+            content={"file": file, "row": index + SpreadsheetWorkbook.FIRST_ROW - 1, "guid": guid, "value": value, "unit": unit},
         )
 
     @staticmethod
     def _matches(scoped_args: List[str]) -> bool:
-        """Whether these scoped args are the command: --spreadsheet-entry, --spreadsheet-path, --guid and --property with a value, and optionally --property-set and --global-id with a value."""
-        return SpreadsheetArguments.matches(scoped_args, ProjectSpreadsheetEntryCommand.ACTION_FLAG, required=(SpreadsheetArguments.PATH_FLAG, "--guid", "--property"), optional=("--property-set",))
+        """Whether these scoped args are the command: --spreadsheet-entry, --spreadsheet-path, --guid and --property with a value, and optionally --property-set, --unit and --global-id with a value."""
+        return SpreadsheetArguments.matches(scoped_args, ProjectSpreadsheetEntryCommand.ACTION_FLAG, required=(SpreadsheetArguments.PATH_FLAG, "--guid", "--property"), optional=("--property-set", "--unit"))

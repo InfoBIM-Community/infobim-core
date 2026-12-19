@@ -75,12 +75,11 @@ class SpreadsheetDictionary:
     def terms_of(cls, project_path: Path, index: List[Dict[str, Any]], ifc_class: str, name_pattern: str, property_set: str, property_name: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
         """
         What a sum adds up: the elements of the federation (the layouts of drawings are not elements) that are of the IFC class and have a name that matches the name
-        filter (``glob_of``; ``*`` alone is every element of the class), each as ``{guid, name, value}`` in the order of their names, and the unit of the quantity
+        filter (``glob_of``; ``*`` alone is every element of the class), each as ``{guid, name, value}`` in the order of their names (``value`` is None for an element that does not have the quantity, which adds nothing), and the unit of the quantity
         (None when it has none).
 
         Raises:
-            ValueError: the filter is empty, no element matches it, the quantity of an element is not a number, or the elements have it in different units.
-            LookupError: an element that matches has no such quantity.
+            ValueError: the filter is empty, no element matches it, no element that matches has the quantity, the quantity of an element is not a number, or the elements have it in different units.
         """
         import ifcopenshell
 
@@ -102,11 +101,18 @@ class SpreadsheetDictionary:
                 models[holder["file"]] = ifcopenshell.open(str(project_path / holder["file"]))
             directory: Path = (project_path / holder["file"]).parent
             element: Any = models[holder["file"]].by_guid(holder["guid"])
-            value: Any = cls.value_of(element, property_set, property_name, directory)
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
+            # An element that does not have the quantity (or has it empty) is not part of the quantity: it is listed with no value and adds nothing, as a blank in a sum of Excel.
+            try:
+                value: Any = cls.value_of(element, property_set, property_name, directory)
+            except LookupError:
+                value = None
+            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
                 raise ValueError(f"The {property_name} of the {ifc_class} {holder['name']!r} ({holder['guid']}) is not a number: {value!r}.")
-            units[holder["guid"]] = cls.unit_of(element, property_set, property_name, directory)
+            if value is not None:
+                units[holder["guid"]] = cls.unit_of(element, property_set, property_name, directory)
             terms.append({"guid": holder["guid"], "name": holder["name"], "value": value})
+        if not units:
+            raise ValueError(f"None of the {len(terms)} {ifc_class} elements that match {name_pattern!r} has {property_set}.{property_name}.")
         different: List[str] = sorted({unit or "no unit" for unit in units.values()})
         if len(different) > 1:
             raise ValueError(f"The {property_name} of the {ifc_class} elements that match {name_pattern!r} is in different units: {', '.join(different)}.")
@@ -118,39 +124,91 @@ class SpreadsheetDictionary:
         """The sum of the quantity of the elements ``terms_of`` says, with the same errors."""
         total: float = 0
         for term in cls.terms_of(project_path, index, ifc_class, name_pattern, property_set, property_name)[0]:
-            total += term["value"]
+            total += term["value"] or 0
 
         return total
+
+    @staticmethod
+    def _symbol(each: Any, model: Any) -> Optional[str]:
+        """The symbol of the unit of a property or quantity of a model (``m²``, ``m³``, ``kg``…), or None when the model gives it none."""
+        import ifcopenshell.util.unit
+
+        unit: Any = ifcopenshell.util.unit.get_property_unit(each, model)
+        if unit is None:
+            return None
+        symbol: str = ifcopenshell.util.unit.get_unit_symbol(unit)
+
+        return re.sub(r"(?<=[A-Za-z])([23])", lambda match: "²" if match.group(1) == "2" else "³", symbol)
+
+    @staticmethod
+    def _definitions_of(element: Any, directory: Path) -> List[Tuple[Any, Any]]:
+        """The property set definitions of the element, the ones it has and the ones it points to in the files of the directory, each with the model that holds it."""
+        definitions: List[Tuple[Any, Any]] = [
+            (relation.RelatingPropertyDefinition, element.file)
+            for relation in list(getattr(element, "IsDefinedBy", None) or [])
+            if relation.is_a("IfcRelDefinesByProperties")
+        ]
+        definitions.extend(IfcPropertySetFiles.pointed_definitions(element, directory).values())
+
+        return definitions
+
+    @classmethod
+    def units_of(cls, element: Any, directory: Path) -> Dict[str, Dict[str, Optional[str]]]:
+        """The unit each property of each set of the element is in, as its model says (None when it gives none): ``{set: {property: unit}}``."""
+        units: Dict[str, Dict[str, Optional[str]]] = {}
+        for definition, model in cls._definitions_of(element, directory):
+            items: List[Any] = list(getattr(definition, "HasProperties", None) or getattr(definition, "Quantities", None) or [])
+            units[str(getattr(definition, "Name", None))] = {each.Name: cls._symbol(each, model) for each in items}
+
+        return units
 
     @classmethod
     def unit_of(cls, element: Any, property_set: Optional[str], property_name: str, directory: Path) -> Optional[str]:
         """
         The symbol of the unit the property of the element is in (``m²``, ``m³``, ``kg``…), as its model says: the unit of the property, or the one the project has for what it
         measures. An attribute, and a property that is not a quantity with a unit, have none.
-        """
-        import ifcopenshell.util.unit
 
+        Raises:
+            LookupError: the element has no such set, or the set has no such property.
+        """
         if property_set is None:
             return None
-        definition: Any = None
-        model: Any = element.file
-        for relation in list(getattr(element, "IsDefinedBy", None) or []):
-            if relation.is_a("IfcRelDefinesByProperties") and str(getattr(relation.RelatingPropertyDefinition, "Name", None)) == property_set:
-                definition = relation.RelatingPropertyDefinition
-                break
-        if definition is None:
-            pointed: Tuple[Any, Any] = IfcPropertySetFiles.pointed_definitions(element, directory).get(property_set, (None, None))
-            definition, model = pointed
-        if definition is None:
+        sets: Dict[str, Dict[str, Optional[str]]] = cls.units_of(element, directory)
+        if property_set not in sets:
             raise LookupError(f"The element {element.GlobalId} has no set {property_set}.")
-        for each in list(getattr(definition, "HasProperties", None) or getattr(definition, "Quantities", None) or []):
-            if each.Name == property_name:
-                unit: Any = ifcopenshell.util.unit.get_property_unit(each, model)
-                if unit is None:
-                    return None
-                symbol: str = ifcopenshell.util.unit.get_unit_symbol(unit)
-                return re.sub(r"(?<=[A-Za-z])([23])", lambda match: "²" if match.group(1) == "2" else "³", symbol)
-        raise LookupError(f"The set {property_set} of the element {element.GlobalId} has no property {property_name}.")
+        units: Dict[str, Optional[str]] = sets[property_set]
+        if property_name not in units:
+            raise LookupError(f"The set {property_set} of the element {element.GlobalId} has no property {property_name}.")
+
+        return units[property_name]
+
+    @staticmethod
+    def entry_unit(model_unit: Optional[str], entry: Dict[str, Any]) -> Optional[str]:
+        """
+        The unit an entry is in: the one its model says now, or the one the person chose when the entry was added, as the model had none then.
+
+        Raises:
+            ValueError: the model says a unit now that is not the one the person chose.
+        """
+        if model_unit is not None and entry["unit"] is not None and model_unit != entry["unit"]:
+            raise ValueError(f"The model says {model_unit} for {entry['property']}, and the entry has {entry['unit']}: remove the entry and add it again.")
+
+        return model_unit if model_unit is not None else entry["unit"]
+
+    @staticmethod
+    def chosen_unit(model_unit: Optional[str], given: Optional[str], what: str) -> Optional[str]:
+        """
+        The unit of a value: the one its model says, or, when the model gives none, the one the person chose.
+
+        Raises:
+            ValueError: the model has a unit and the person chose another (it is the model's, and it is not changed), or the one chosen is empty.
+        """
+        if given is not None and not given.strip():
+            raise ValueError("The unit is empty: choose one, or do not give it.")
+        if model_unit is not None and given is not None:
+            raise ValueError(f"The unit of {what} is {model_unit}, as its model says, and it is not changed: do not give a unit.")
+
+        return model_unit if model_unit is not None else (None if given is None else given.strip())
 
     @classmethod
     def rows(cls, project_path: Path, file: str) -> List[List[Any]]:
@@ -199,10 +257,11 @@ class SpreadsheetDictionary:
         import ifcopenshell
 
         if entry["name_pattern"] is not None:
-            terms, unit = cls.terms_of(project_path, list(index.values()), entry["ifc_class"], entry["name_pattern"], entry["property_set"], entry["property"])
+            terms, model_unit = cls.terms_of(project_path, list(index.values()), entry["ifc_class"], entry["name_pattern"], entry["property_set"], entry["property"])
+            unit = cls.entry_unit(model_unit, entry)
             total: float = 0
             for term in terms:
-                total += term["value"]
+                total += term["value"] or 0
             row: List[Any] = [None, entry["ifc_class"], cls.sum_label(entry["property_set"], entry["property"], entry["name_pattern"]), total, unit]
             return {"row": row, "unit": unit, "terms": terms, "error": None}
         value: Any = None
@@ -214,7 +273,7 @@ class SpreadsheetDictionary:
             directory: Path = (project_path / holder["file"]).parent
             element: Any = models[holder["file"]].by_guid(entry["guid"])
             value = cls.value_of(element, entry["property_set"], entry["property"], directory)
-            unit = cls.unit_of(element, entry["property_set"], entry["property"], directory)
+            unit = cls.entry_unit(cls.unit_of(element, entry["property_set"], entry["property"], directory), entry)
 
         return {"row": [cls.uri_of(entry["guid"]), entry["ifc_class"], cls.label_of(entry["property_set"], entry["property"]), value, unit], "unit": unit, "terms": None, "error": None}
 
