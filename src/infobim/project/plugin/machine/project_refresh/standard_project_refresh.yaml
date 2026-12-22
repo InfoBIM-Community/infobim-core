@@ -82,11 +82,25 @@ statechart:
           en: "Each date of the timestamps the RO-Crate records for the files of the project has its day, and each file is a related document of the day of its date."
           pt-br: "Cada data dos timestamps que o RO-Crate registra para os arquivos do projeto tem o seu dia, e cada arquivo é documento relacionado do dia de sua data."
         transitions:
+          - target: federated_phases_indexed
+            guard: handler.can_transit_to(to_state = ProjectRefreshProcessStatePort.FEDERATED_PHASES_INDEXED)
+            action: handler.perform_state_transition(to_state = ProjectRefreshProcessStatePort.FEDERATED_PHASES_INDEXED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ProjectRefreshProcessStatePort.DAYS_CATALOGED, to_state = ProjectRefreshProcessStatePort.FEDERATED_PHASES_INDEXED)
+
+      - name: federated_phases_indexed
+        label:
+          en: "Federated Phases Indexed"
+          pt-br: "Fases dos Federados Indexadas"
+        description:
+          en: "The phase of each federated element (the Status of its common property set) is in the index of the federation as the files of the federation say it, so the Phasing group shows what the elements have now."
+          pt-br: "A fase de cada elemento federado (o Status do seu property set comum) está no índice da federação como os arquivos da federação a dizem, de modo que o grupo Phasing mostra o que os elementos têm agora."
+        transitions:
           - target: project_ready_to_render
             guard: handler.can_transit_to(to_state = ProjectRefreshProcessStatePort.PROJECT_READY_TO_RENDER)
             action: handler.perform_state_transition(to_state = ProjectRefreshProcessStatePort.PROJECT_READY_TO_RENDER)
             contract:
-              - after: handler.validate_state_transition(from_state = ProjectRefreshProcessStatePort.DAYS_CATALOGED, to_state = ProjectRefreshProcessStatePort.PROJECT_READY_TO_RENDER)
+              - after: handler.validate_state_transition(from_state = ProjectRefreshProcessStatePort.FEDERATED_PHASES_INDEXED, to_state = ProjectRefreshProcessStatePort.PROJECT_READY_TO_RENDER)
 
       - name: project_ready_to_render
         label:

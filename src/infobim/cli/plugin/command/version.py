@@ -1,6 +1,6 @@
 from typing import ClassVar, List
-from importlib.metadata import version as distribution_version
 
+import infobim
 from ontobdc.cli.domain.port.command import CliCommandPort
 from ontobdc.cli.domain.model.command import CliCommandMetadata
 from ontobdc.cli.domain.request.command import CliCommandRequest
@@ -35,7 +35,6 @@ class InfoBIMVersionCommand(CliCommandPort):
         ],
     )
 
-    DISTRIBUTION: ClassVar[str] = "infobim"
     VERSION_FLAGS: ClassVar[List[str]] = ["--version", "-v"]
 
     @staticmethod
@@ -66,6 +65,6 @@ class InfoBIMVersionCommand(CliCommandPort):
             title="InfoBIM Version",
             description="Display the InfoBIM package version.",
             content={
-                "version": distribution_version(self.DISTRIBUTION),
+                "version": infobim.__version__,
             },
         )

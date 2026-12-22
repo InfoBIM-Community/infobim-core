@@ -19,6 +19,9 @@ from ontobdc.shared.domain.port.capability import CapabilityPort
 from infobim.project.plugin.capability.transformation.days_cataloged import (
     ProjectDaysCatalogedCapability,
 )
+from infobim.project.plugin.capability.transformation.federated_phases_indexed import (
+    ProjectFederatedPhasesIndexedCapability,
+)
 from infobim.project.plugin.capability.transformation.days_links_pruned import (
     ProjectDaysLinksPrunedCapability,
 )
@@ -83,6 +86,11 @@ class ProjectRefreshStateEvaluatorAdapter(ProjectRefreshStateEvaluatorPort):
             return reached_state
 
         reached_state = ProjectRefreshProcessState.DAYS_CATALOGED
+
+        if not ProjectFederatedPhasesIndexedCapability.is_indexed(context):
+            return reached_state
+
+        reached_state = ProjectRefreshProcessState.FEDERATED_PHASES_INDEXED
 
         # if check_project_ready_to_render(
         #     project_path=str(project_path),

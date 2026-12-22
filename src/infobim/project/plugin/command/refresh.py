@@ -302,13 +302,23 @@ class ProjectRefreshCommand(CliCommandPort, LoggerAwarePort):
             project_response.content or {}
         ).get("visited_states", [])
 
+        description: str = (
+            "The project container went through the standard OntoBDC "
+            "container refresh stage and then through the "
+            "InfoBIM-specific project refresh stage on top of the "
+            "refreshed container."
+        )
+        unregistered: List[str] = merged_content.get("unregistered_datasets", [])
+        if unregistered:
+            description = (
+                f"{description} The project holds {len(unregistered)} dataset(s) it does not register, and they "
+                f"were left out: {', '.join(unregistered)}. Register one with "
+                f"``ontobdc container --attach-dataset <folder>``."
+            )
+
         return CommandResponse(
             title="InfoBIM Project Refreshed",
-            description=(
-                "The project container went through the standard OntoBDC "
-                "container refresh stage and then through the "
-                "InfoBIM-specific project refresh stage on top of the "
-                "refreshed container."
-            ),
+            description=description,
             content=merged_content,
+            severity="WARNING" if unregistered else None,
         )

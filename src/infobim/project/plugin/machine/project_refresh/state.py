@@ -20,6 +20,7 @@ class ProjectRefreshProcessState(ProjectRefreshProcessStatePort):
     IFC_PROJECT_REFRESHED = "__ifc_project_refreshed__"
     DAYS_LINKS_PRUNED = "__days_links_pruned__"
     DAYS_CATALOGED = "__days_cataloged__"
+    FEDERATED_PHASES_INDEXED = "__federated_phases_indexed__"
     PROJECT_READY_TO_RENDER = "__project_ready_to_render__"
 
     def __init__(self, _: str) -> None:

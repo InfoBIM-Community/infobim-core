@@ -15,7 +15,7 @@ class IfcElementIndex:
     (relative to the project) and where it is in the spatial hierarchy: the site, the building, the storey and the space it is
     in, each by its GlobalId and name, for the levels it has. The element that is a layout of a drawing says which: the
     drawing, by its path from the root of the project, and the name of the layout (``Model``, or a sheet); the other
-    elements have none. What shows the elements of the federation, as a tree of sites, buildings, storeys and spaces, and
+    elements have none. The element says its phase (``phase``, see ``IfcElementPhase``) when it has one. What shows the elements of the federation, as a tree of sites, buildings, storeys and spaces, and
     what tells whether a layout is federated, reads the index and not the files of the federation. A project with no index
     file has no element in the federation yet: the index is empty.
     """
@@ -37,7 +37,7 @@ class IfcElementIndex:
     def read(cls, project_path: Path) -> List[Dict[str, Any]]:
         """
         The elements of the index, by GlobalId: the element, for each level of the hierarchy it is in, ``{guid, name}`` (else None), and,
-        for a layout of a drawing, ``layout``: ``{drawing, name}`` (else None).
+        for a layout of a drawing, ``layout``: ``{drawing, name}`` (else None), and its ``phase`` (else None).
 
         Raises:
             ValueError: an element of the index has a drawing and no layout, or a layout and no drawing: it has both or neither.
@@ -64,6 +64,7 @@ class IfcElementIndex:
             if (drawing is None) != (layout is None):
                 raise ValueError(f"The element {entry['guid']} of the index has a drawing and no layout, or a layout and no drawing, and it has both or neither.")
             entry["layout"] = None if drawing is None else {"drawing": str(drawing), "name": str(layout)}
+            entry["phase"] = cls._text(graph.value(subject, ns["phase"]))
             entries.append(entry)
 
         return entries
@@ -92,6 +93,8 @@ class IfcElementIndex:
             graph.add((subject, ns[f"{level}Guid"], Literal(place["guid"])))
             if place["name"] is not None:
                 graph.add((subject, ns[f"{level}Name"], Literal(place["name"])))
+        if entry["phase"] is not None:
+            graph.add((subject, ns["phase"], Literal(entry["phase"])))
         layout: Optional[Dict[str, Any]] = entry["layout"]
         if layout is not None:
             graph.add((subject, ns["drawing"], Literal(layout["drawing"])))

@@ -130,6 +130,7 @@ class ProjectFederateNewCommand(CliCommandPort):
             "ifc_class": ifc_class,
             "file": target.resolve().relative_to(project_path).as_posix(),
             "layout": None,
+            "phase": None,
             **{level: None for level in IfcElementIndex.LEVELS},
         }
         IfcElementIndex.add(project_path, entry)

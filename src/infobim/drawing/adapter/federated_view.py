@@ -260,6 +260,7 @@ class FederatedDrawingViews:
             "ifc_class": str(annotation.is_a()),
             "file": ifc.resolve().relative_to(container.resolve()).as_posix(),
             "layout": {"drawing": drawing, "name": layout},
+            "phase": None,
             **IfcElementLocation.of(annotation),
         })
 

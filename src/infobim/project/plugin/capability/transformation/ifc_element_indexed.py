@@ -8,6 +8,7 @@ from ontobdc.shared.domain.model.capability import CapabilityMetadata
 
 from infobim.ifc.adapter.element_index import IfcElementIndex
 from infobim.ifc.adapter.element_location import IfcElementLocation
+from infobim.ifc.adapter.element_phase import IfcElementPhase
 from infobim.project.plugin.machine.ifc_element_federate.state import IfcElementFederateProcessState
 
 
@@ -54,6 +55,7 @@ class IfcElementIndexedCapability(TransactionCapability):
             "ifc_class": str(element.is_a()),
             "file": federated_path.resolve().relative_to(project_path).as_posix(),
             "layout": None,
+            "phase": IfcElementPhase.of(element, federated_path.parent),
             **IfcElementLocation.of(element),
         }
         IfcElementIndex.add(project_path, entry)

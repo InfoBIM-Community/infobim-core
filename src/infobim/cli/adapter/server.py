@@ -1,7 +1,8 @@
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from importlib.metadata import version as distribution_version
 from typing import Any, ClassVar, Dict, Tuple, Type
+
+import infobim
 
 
 class InfoBIMRequestHandler(BaseHTTPRequestHandler):
@@ -11,7 +12,6 @@ class InfoBIMRequestHandler(BaseHTTPRequestHandler):
 
     PING_PATH: ClassVar[str] = "/ping"
     APPLICATION: ClassVar[str] = "infobim"
-    DISTRIBUTION: ClassVar[str] = "infobim"
 
     def do_GET(self) -> None:
         if self.path.split("?", 1)[0] != self.PING_PATH:
@@ -23,7 +23,7 @@ class InfoBIMRequestHandler(BaseHTTPRequestHandler):
             {
                 "status": "ok",
                 "app": self.APPLICATION,
-                "version": distribution_version(self.DISTRIBUTION),
+                "version": infobim.__version__,
             },
         )
 

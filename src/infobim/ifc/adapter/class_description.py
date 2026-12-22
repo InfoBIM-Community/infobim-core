@@ -1,6 +1,7 @@
 from typing import Any, Dict, List, Optional, Tuple
 
 from infobim.ifc.adapter.ifc_datatype import IfcDatatype
+from infobim.ifc.adapter.schema_identifier import IfcSchemaIdentifier
 from infobim.ifc.adapter.term_labels import IfcTermLabels
 
 
@@ -28,7 +29,8 @@ class IfcClassDescription:
         if entity is None:
             raise LookupError(f"{declaration.name()} is not an entity of the schema {schema}.")
 
-        templates: Any = ifcopenshell.util.pset.PsetQto(schema)
+        # The templates of the standard are published by schema family: an addendum (IFC4X3_ADD2) is a revision of the family (IFC4X3), not another schema.
+        templates: Any = ifcopenshell.util.pset.PsetQto(IfcSchemaIdentifier.family_of(schema))
         quantity_sets: List[str] = [template.Name for template in templates.get_applicable(entity.name(), qto_only=True)]
         return {
             "ifc_class": entity.name(),

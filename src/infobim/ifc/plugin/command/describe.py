@@ -5,7 +5,7 @@ from ontobdc.cli.domain.model.command import CliCommandMetadata
 from ontobdc.cli.domain.request.command import CliCommandRequest
 from ontobdc.cli.domain.response.command import CommandResponse
 
-from infobim.ifc.adapter.class_description import IfcClassDescription
+from infobim.ifc.plugin.machine.ifc_class_describe.machine import IfcClassDescribeStateTransitionHandler
 
 
 class IfcDescribeCommand(CliCommandPort):
@@ -76,24 +76,16 @@ class IfcDescribeCommand(CliCommandPort):
 
     def run(self) -> CommandResponse:
         """
-        Read the class in the schema.
+        Run the machine that describes the class, with the schema of this run in the context.
 
         Raises:
             LookupError: the schema or the class is not known.
         """
         context: Any = self._request.context
-        ifc_class: str = str(context.get_parameter_value(self.CLASS_KEY))
         requested: Any = context.get_parameter_value(self.SCHEMA_KEY)
-        schema: str = requested.strip() if isinstance(requested, str) and requested.strip() else self.DEFAULT_SCHEMA
-        description: Dict[str, Any] = IfcClassDescription.read(ifc_class, schema)
-        return CommandResponse(
-            title="IFC Class",
-            description=(
-                f"The class {description['ifc_class']} of {description['schema']}: "
-                f"{len(description['attributes'])} attribute(s) and {len(description['property_sets'])} property set(s)."
-            ),
-            content=description,
-        )
+        context.set_parameter_value(self.SCHEMA_KEY, requested.strip() if isinstance(requested, str) and requested.strip() else self.DEFAULT_SCHEMA)
+
+        return IfcClassDescribeStateTransitionHandler(context=context).execute()
 
     @staticmethod
     def _matches(scoped_args: List[str]) -> bool:

@@ -116,6 +116,8 @@ The IfcProject in `payload/triple/ifc_project.ttl` is the project's identity. It
 | `infobim project --update <file.csv\|file.json\|key=value,…>` | Writes metadata from that source. |
 | `infobim project --create-dataset "<title>"` | Dataset inside the project. |
 | `infobim project --attach [--project-path <path>\|--project <path>] [--config <text>]` | Registers a project copied from elsewhere. Refuses a folder that is not an InfoBIM project. `--config` is copied into the project by the refresh that follows. |
+| `infobim project --attach-dataset <folder>` | Registers a folder of the project that carries a dataset's metadata (for example one copied from another container), then refreshes. The refresh warns about datasets it finds and does not register. |
+| `infobim project --scan [--root <folder>]` | Scans a tree of folders (the current directory by default) for projects, registered or not, and answers each one's name, description and path relative to the root. A folder that cannot be read is answered apart. |
 | `infobim project --delete <storage-id>` | Removes the index entry. The files stay. |
 | `infobim project --remote <http(s)-url-of-a-.obdc>` | Downloads that file into the current directory. An existing file of the same name is left in place. |
 | `infobim project --entity` | Entities, by dataset. |

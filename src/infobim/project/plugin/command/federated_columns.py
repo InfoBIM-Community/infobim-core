@@ -1,15 +1,13 @@
 from pathlib import Path
-from typing import Any, ClassVar, Dict, List
+from typing import Any, ClassVar, List
 
 from ontobdc.cli.domain.model.command import CliCommandMetadata
 from ontobdc.cli.domain.port.command import CliCommandPort
 from ontobdc.cli.domain.request.command import CliCommandRequest
 from ontobdc.cli.domain.response.command import CommandResponse
 
-from infobim.ifc.adapter.class_description import IfcClassDescription
-from infobim.ifc.adapter.element_classes import IfcElementClasses
-from infobim.ifc.adapter.element_index import IfcElementIndex
 from infobim.project.adapter.contract import ProjectGuard
+from infobim.project.plugin.machine.federated_columns.machine import FederatedColumnsStateTransitionHandler
 
 
 class ProjectFederatedColumnsCommand(CliCommandPort):
@@ -83,38 +81,12 @@ class ProjectFederatedColumnsCommand(CliCommandPort):
 
     def run(self) -> CommandResponse:
         """
-        The property sets that apply to the class, each with its properties.
+        The property sets that apply to the class, each with its properties, listed by the state machine.
 
         Raises:
             LookupError: the class is not one an element can be made of in the schema of the project.
         """
-        import ifcopenshell
-
-        project_path: Path = Path(str(self._request.context.get_parameter_value(self.PROJECT_PATH_KEY))).expanduser().resolve()
-        ifc_class: str = str(self._request.context.get_parameter_value(self.CLASS_KEY))
-        entries: List[Dict[str, Any]] = [
-            entry for entry in IfcElementIndex.read(project_path) if entry["ifc_class"] == ifc_class and entry["layout"] is None
-        ]
-        if entries:
-            schema: str = str(ifcopenshell.open(str(project_path / entries[0]["file"])).schema)
-        else:
-            # No file of the class says the schema: it is the one the project declares, and the class must be one an element can be made of in it.
-            schema = IfcElementClasses.schema_of(project_path)
-            IfcElementClasses.require(schema, ifc_class)
-        description: Dict[str, Any] = IfcClassDescription.read(ifc_class, schema)
-        sets: List[Dict[str, Any]] = [
-            {
-                "name": item["name"],
-                "labels": item["labels"],
-                "properties": [{"name": prop["name"], "labels": prop["labels"]} for prop in item["properties"]],
-            }
-            for item in description["property_sets"]
-        ]
-        return CommandResponse(
-            title="Federated Columns",
-            description=f"The class {ifc_class} has {len(sets)} property set(s) that can be added as columns.",
-            content={"ifc_class": ifc_class, "sets": sets},
-        )
+        return FederatedColumnsStateTransitionHandler(context=self._request.context).execute()
 
     @staticmethod
     def _matches(scoped_args: List[str]) -> bool:

@@ -5,7 +5,6 @@ from ontobdc.cli.domain.model.command import CliCommandMetadata
 from ontobdc.cli.domain.request.command import CliCommandRequest
 from ontobdc.cli.domain.response.command import (
     CommandResponse,
-    ExceptionCommandResponse,
     ListCommandResponse,
 )
 from infobim.project.adapter.contract import ProjectGuard
@@ -86,22 +85,9 @@ class ProjectListCommand(CliCommandPort):
         """
         List every registered container that satisfies the Project contract.
         """
-        try:
-            projects: List[Dict[str, Optional[str]]] = (
-                ProjectGuard.registered_projects(
-                    self._request.context.root_path,
-                )
-            )
-
-        except Exception as error:
-            return ExceptionCommandResponse(
-                title="Failed to List Projects",
-                description=(
-                    f"An error occurred while reading the storage index: "
-                    f"{error}"
-                ),
-                content={"projects": [], "error": str(error)},
-            )
+        projects: List[Dict[str, Optional[str]]] = ProjectGuard.registered_projects(
+            self._request.context.root_path,
+        )
 
         return ListCommandResponse(
             title="InfoBIM Projects",

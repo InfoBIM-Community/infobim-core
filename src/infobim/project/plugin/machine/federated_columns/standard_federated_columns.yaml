@@ -1,0 +1,37 @@
+statechart:
+  name: StandardInfoBIMFederatedColumns
+  label:
+    en: "InfoBIM Federated Columns"
+    pt-br: "Colunas Federadas do InfoBIM"
+  description:
+    en: "Statechart for listing the property sets, and the properties of each, that a table of the federated elements of an IFC class can add as columns."
+    pt-br: "Statechart para listar os property sets, e as propriedades de cada um, que uma tabela dos elementos federados de uma classe IFC pode adicionar como colunas."
+
+  root state:
+    name: standard_federated_columns
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the columns are listed."
+          pt-br: "Estado inicial antes de as colunas serem listadas."
+        transitions:
+          - target: federated_columns_listed
+            guard: handler.can_transit_to(to_state = FederatedColumnsProcessStatePort.FEDERATED_COLUMNS_LISTED)
+            action: handler.perform_state_transition(to_state = FederatedColumnsProcessStatePort.FEDERATED_COLUMNS_LISTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = FederatedColumnsProcessStatePort.UNDEFINED, to_state = FederatedColumnsProcessStatePort.FEDERATED_COLUMNS_LISTED)
+
+      # federated_columns_listed is, and always has to be, the last state: every state that is added goes before it.
+      - name: federated_columns_listed
+        label:
+          en: "Federated Columns Listed"
+          pt-br: "Colunas Federadas Listadas"
+        description:
+          en: "The property sets that apply to the class were read in its schema, each with its properties."
+          pt-br: "Os property sets que se aplicam à classe foram lidos no seu schema, cada um com suas propriedades."
+        type: final

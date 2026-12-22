@@ -22,6 +22,7 @@ from ontobdc.cli.adapter.renderer import (
     TerminalSurfaceAdapter,
 )
 from ontobdc.shared.adapter.loader import CommandLoader, ParameterLoader
+from infobim.cli.adapter.logo import InfoBIMOperationTile
 from ontobdc.cli.adapter.suggestion import CommandSuggestionAdapter
 from ontobdc.cli.domain.port.logger import LogRepositoryPort, LoggerAwarePort
 from ontobdc.cli.domain.model.logger import LogLevel, LogStrategyConfig
@@ -77,10 +78,11 @@ class InfoBIMCli:
         self._argument_parser: CliGlobalArgumentParserAdapter = (
             CliGlobalArgumentParserAdapter()
         )
+        brand: InfoBIMOperationTile = InfoBIMOperationTile()
         surface: TerminalSurfacePort = (
-            BorderlessTerminalSurfaceAdapter()
+            BorderlessTerminalSurfaceAdapter(operation_tile=brand)
             if os.environ.get(BORDERLESS_ENVIRONMENT_VARIABLE) == "1"
-            else TerminalSurfaceAdapter()
+            else TerminalSurfaceAdapter(operation_tile=brand)
         )
         self._renderer: CommandResponseRendererPort = CommandResponseRenderAdapter(
             widget_loader=ResponseWidgetLoaderAdapter(),
@@ -104,6 +106,9 @@ class InfoBIMCli:
             sanitized_incoming_args: List[str]
             resolved_log_level, sanitized_incoming_args = (
                 self._argument_parser.consume_log_level(incoming_args)
+            )
+            sanitized_incoming_args = self._argument_parser.narrow_help_request(
+                sanitized_incoming_args
             )
             if resolved_log_level is not None:
                 _ = LogStrategyConfig(
@@ -166,6 +171,7 @@ class InfoBIMCli:
                     root_package=self.ROOT_PACKAGE,
                     executable_aliases=self.EXECUTABLE_ALIASES,
                 ),
+                wrap_to_terminal=render_type != self.JSON_RENDER_TYPE,
             ).get()
             if not silent:
                 self._renderer.render(response, render_type)

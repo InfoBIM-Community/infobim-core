@@ -1,0 +1,37 @@
+statechart:
+  name: StandardInfoBIMIfcClassDescribe
+  label:
+    en: "InfoBIM IFC Class Describe"
+    pt-br: "Descrição de Classe IFC do InfoBIM"
+  description:
+    en: "Statechart for describing an IFC class: the attributes it has and the property sets and quantity sets that apply to it, read from the IFC schema and the templates of the standard."
+    pt-br: "Statechart para descrever uma classe IFC: os atributos que ela tem e os property sets e quantity sets que se aplicam a ela, lidos do schema IFC e dos templates do padrão."
+
+  root state:
+    name: standard_ifc_class_describe
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the class is read in the schema."
+          pt-br: "Estado inicial antes de a classe ser lida no schema."
+        transitions:
+          - target: ifc_class_described
+            guard: handler.can_transit_to(to_state = IfcClassDescribeProcessStatePort.IFC_CLASS_DESCRIBED)
+            action: handler.perform_state_transition(to_state = IfcClassDescribeProcessStatePort.IFC_CLASS_DESCRIBED)
+            contract:
+              - after: handler.validate_state_transition(from_state = IfcClassDescribeProcessStatePort.UNDEFINED, to_state = IfcClassDescribeProcessStatePort.IFC_CLASS_DESCRIBED)
+
+      # ifc_class_described is, and always has to be, the last state: every state that is added goes before it.
+      - name: ifc_class_described
+        label:
+          en: "IFC Class Described"
+          pt-br: "Classe IFC Descrita"
+        description:
+          en: "The class was read in the schema: its attributes, each with its type and the class that declares it, and the property sets and quantity sets that apply to it, each with its properties."
+          pt-br: "A classe foi lida no schema: seus atributos, cada um com o seu tipo e a classe que o declara, e os property sets e quantity sets que se aplicam a ela, cada um com suas propriedades."
+        type: final
