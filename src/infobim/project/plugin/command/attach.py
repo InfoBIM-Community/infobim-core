@@ -75,6 +75,7 @@ class ProjectAttachCommand(CliCommandPort):
             },
             {
                 "accepts": ["--attach"],
+                "valued": False,
                 "description": (
                     "Validate the project container's metadata, register "
                     "it in the root storage index and then run the "
@@ -82,8 +83,6 @@ class ProjectAttachCommand(CliCommandPort):
                     "RO-Crate agree with what the container actually "
                     "holds."
                 ),
-                "valued": True,
-                "type": "bool",
             },
         ],
     )
@@ -147,47 +146,77 @@ class ProjectAttachCommand(CliCommandPort):
         command_args: List[str] = list(self._request.command_args)
         attach_flag_seen: bool = False
         raw_project_path: Optional[str] = None
+        raw_config: Optional[str] = None
         idx: int = 0
         total: int = len(command_args)
         while idx < total:
             token: str = command_args[idx]
             if token == self.ATTACH_FLAG:
                 if attach_flag_seen:
-                    return False
+                    raise CliCommandArgumentException(
+                        f"The {self.ATTACH_FLAG} flag may be given only once.",
+                        command_args=command_args,
+                    )
                 attach_flag_seen = True
                 idx += 1
                 continue
             if token == self.CONFIG_FLAG:
+                if raw_config is not None:
+                    raise CliCommandArgumentException(
+                        f"The {self.CONFIG_FLAG} flag may be given only once.",
+                        command_args=command_args,
+                    )
                 if idx + 1 >= total or not str(command_args[idx + 1]).strip():
-                    return False
+                    raise CliCommandArgumentException(
+                        f"The {self.CONFIG_FLAG} flag requires a YAML or JSON body.",
+                        command_args=command_args,
+                    )
+                raw_config = str(command_args[idx + 1])
                 idx += 2
                 continue
             if token in self.PROJECT_FLAGS:
                 if idx + 1 >= total:
-                    return False
+                    raise CliCommandArgumentException(
+                        f"The {token} flag requires a project path.",
+                        command_args=command_args,
+                    )
                 candidate: Any = command_args[idx + 1]
                 if not isinstance(candidate, str) or not candidate.strip():
-                    return False
+                    raise CliCommandArgumentException(
+                        f"The {token} flag requires a project path.",
+                        command_args=command_args,
+                    )
                 if raw_project_path is not None:
-                    return False
+                    raise CliCommandArgumentException(
+                        "The project path may be given only once.",
+                        command_args=command_args,
+                    )
                 raw_project_path = candidate.strip()
                 idx += 2
                 continue
-            return False
+            raise CliCommandArgumentException(
+                f"Unexpected argument for project attach: {token}",
+                command_args=command_args,
+            )
 
         if not attach_flag_seen:
             return False
         if raw_project_path is None:
             try:
                 raw_project_path = str(Path.cwd().expanduser().resolve())
-            except (OSError, RuntimeError, ValueError):
-                return False
+            except (OSError, RuntimeError, ValueError) as error:
+                raise CliCommandArgumentException(
+                    "The current working directory could not be resolved "
+                    "as the project path."
+                ) from error
 
         resolved_project_path: Path = (
             Path(raw_project_path).expanduser().resolve()
         )
         if not resolved_project_path.is_dir():
-            return False
+            raise CliCommandArgumentException(
+                f"The project path is not a directory: {resolved_project_path}"
+            )
         dataset_path: Path = resolved_project_path / ProjectContract.DATASET_NAME
         if not dataset_path.is_dir():
             raise CliCommandArgumentException(
@@ -202,6 +231,8 @@ class ProjectAttachCommand(CliCommandPort):
             "container_path",
             str(resolved_project_path),
         )
+        if raw_config is not None:
+            self._request.context.set_parameter_value("config", raw_config)
         return True
 
     def run(self) -> CommandResponse:

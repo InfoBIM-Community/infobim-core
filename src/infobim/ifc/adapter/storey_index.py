@@ -58,6 +58,18 @@ class IfcStoreyIndex:
         return any(entry["guid"] == guid for entry in cls.read(project_path))
 
     @classmethod
+    def remove(cls, project_path: Path, guids: List[str]) -> None:
+        """Take out of the index the storeys among these GlobalIds; the ones that are not storeys of it are not in it."""
+        target: Path = cls.path(project_path)
+        if not target.is_file():
+            return
+        graph: Graph = Graph()
+        graph.parse(str(target), format="turtle")
+        for guid in guids:
+            graph.remove((URIRef(cls.SUBJECT_BASE + guid), None, None))
+        graph.serialize(destination=str(target), format="turtle")
+
+    @classmethod
     def add(cls, project_path: Path, guid: str, name: Optional[str], file: str, elevation: Optional[float], footprint: Optional[List[float]]) -> None:
         """Write the storey in the index, the whole of what the index says of it replaced."""
         ns: Namespace = Namespace(ProjectContract.INFOBIM_NAMESPACE)

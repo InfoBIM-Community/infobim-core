@@ -8,6 +8,8 @@ from ontobdc.cli.domain.response.command import CommandResponse
 from ontobdc.shared.adapter.parameter import RequiredParameter
 
 from infobim.ifc.adapter.element_index import IfcElementIndex
+from infobim.ifc.adapter.storey_index import IfcStoreyIndex
+from infobim.ifc.adapter.storey_index import IfcStoreyIndex
 from infobim.project.adapter.contract import ProjectGuard
 from infobim.project.adapter.federated_target import FederatedTarget
 
@@ -105,6 +107,7 @@ class ProjectFederatedDeleteCommand(CliCommandPort):
         entries: Dict[str, Dict[str, Any]] = {each["guid"]: each for each in IfcElementIndex.read(project_path)}
         # The index first: an element in the index whose file is gone cannot be opened, and a file the index does not have is only space on the disk.
         IfcElementIndex.remove(project_path, guids)
+        IfcStoreyIndex.remove(project_path, guids)
         for file in files:
             file.unlink()
 

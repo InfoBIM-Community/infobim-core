@@ -1,10 +1,9 @@
-from typing import Any, ClassVar, List, Optional
+from typing import Any, List, Optional
 from pathlib import Path
 
 from rdflib import Graph, URIRef
 from rdflib.namespace import DCTERMS, RDF
 
-from ontobdc.shared.adapter.slug import TitleSlug
 from ontobdc.storage.adapter.bootstrap import (
     StorageBootstrap,
     StorageNamespaceBootstrap,
@@ -113,38 +112,3 @@ class IfcModelBootstrap(IfcModelBootstrapPort):
         raise IfcModelNotUsableError(
             f"The container ontology of {project_path} carries no title."
         )
-
-
-class IfcProjectModelFile:
-    """
-    Names the IFC model file a project writes its own elements into.
-
-    The file is named after the GlobalId of the project's IfcProject,
-    slugged the way every other name this runtime puts on the filesystem
-    is slugged, and sits at the root of the project. Models the project
-    received from elsewhere keep their own names, so this one is never
-    confused with them.
-    """
-
-    MODEL_SUFFIX: ClassVar[str] = ".ifc"
-
-    @classmethod
-    def path_of(cls, project_path: Path) -> Path:
-        """
-        Return where the project's own IFC model lives, whether or not it exists.
-        """
-        global_id: Any = ProjectGuard.ifc_project_global_id(project_path)
-        if not isinstance(global_id, str) or not global_id.strip():
-            raise IfcModelNotUsableError(
-                f"The project at {project_path} declares no readable "
-                f"IfcProject GlobalId to name its IFC model after."
-            )
-
-        slug: str = TitleSlug.of(global_id)
-        if not slug:
-            raise IfcModelNotUsableError(
-                f"The IfcProject GlobalId '{global_id}' has no character a "
-                f"file name can be made of."
-            )
-
-        return project_path / f"{slug}{cls.MODEL_SUFFIX}"

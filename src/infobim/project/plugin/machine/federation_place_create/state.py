@@ -1,27 +1,16 @@
 from typing import Any, Dict
 
-from infobim._2d.plugin.machine.element_creation_from_point.port import (
-    ElementCreationFromPointProcessStatePort,
-)
+from infobim.project.plugin.machine.federation_place_create.port import FederationPlaceCreateProcessStatePort
 
 
-class ElementCreationFromPointProcessState(ElementCreationFromPointProcessStatePort):
+class FederationPlaceCreateProcessState(FederationPlaceCreateProcessStatePort):
     """
-    The states an element passes through while it is created from points
-    picked on a drawing, starting from the text that names its kind.
+    The states of creating a site, a building or a storey in the federation.
     """
 
     UNDEFINED = "__undefined__"
-    TEXT_NORMALIZED = "__text_normalized__"
-    TEXT_LANGUAGE_IDENTIFIED = "__text_language_identified__"
-    TEXT_LEMMATIZED = "__text_lemmatized__"
-    ONTOLOGY_TERM_RESOLVED = "__ontology_term_resolved__"
-    KIND_REPRESENTATION_RESOLVED = "__kind_representation_resolved__"
-    FILE_METADATA_EXTRACTED = "__file_metadata_extracted__"
-    DRAWING_DOCUMENTS_LOADED = "__drawing_documents_loaded__"
-    DXF_VIEWER_OPENED = "__dxf_viewer_opened__"
-    POINTS_CAPTURED = "__points_captured__"
-    IFC_ELEMENTS_CREATED = "__ifc_elements_created__"
+    PLACE_FILE_WRITTEN = "__place_file_written__"
+    PLACE_INDEXED = "__place_indexed__"
 
     def __init__(self, _: str) -> None:
         self._labels: Dict[str, str] = {}
@@ -50,8 +39,8 @@ class ElementCreationFromPointProcessState(ElementCreationFromPointProcessStateP
         )
 
     @staticmethod
-    def get_state(state: str) -> "ElementCreationFromPointProcessState":
-        return getattr(ElementCreationFromPointProcessState, state.upper())
+    def get_state(state: str) -> "FederationPlaceCreateProcessState":
+        return getattr(FederationPlaceCreateProcessState, state.upper())
 
     @staticmethod
     def _normalize_presentation_metadata(value: Any) -> Dict[str, str]:

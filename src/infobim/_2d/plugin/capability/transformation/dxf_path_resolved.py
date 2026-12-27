@@ -4,7 +4,6 @@ from pathlib import Path
 from ontobdc.cli.domain.port.context import CliContextPort
 from ontobdc.shared.adapter.parameter import RequiredParameter
 from ontobdc.shared.adapter.capability import TransformationCapability
-from ontobdc.storage.adapter.bootstrap import StorageBootstrap
 from ontobdc.shared.domain.model.capability import CapabilityMetadata
 from ontobdc.storage.adapter.open_file_metadata import OpenFileMetadataEvent
 from ontobdc.storage.plugin.machine.open_file.port import OpenFileChainSupport
@@ -57,7 +56,7 @@ class DxfPathResolvedCapability(TransformationCapability):
     def execute(self, context: CliContextPort) -> Dict[str, Any]:
         file_path: str = RequiredParameter.of(context, OpenFileChainSupport.PATH_KEY)
         mime_type: Optional[str] = OpenFileMetadataEvent.mime_for(
-            StorageBootstrap.get_init_root_path(context=context),
+            OpenFileMetadataEvent.container_of(Path(file_path)),
             Path(file_path),
         )
         if mime_type == self.DWG_MIME_TYPE:

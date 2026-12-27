@@ -12,15 +12,7 @@ from ontobdc.shared.adapter.loader import CapabilityLoader
 from ontobdc.shared.adapter.worker import StateWorkerAdapter
 from ontobdc.shared.domain.port.capability import CapabilityPort
 
-from ontobdc.container.domain.model.remote import RemoteContainerUrl
-from ontobdc.container.plugin.machine.container_remote.machine import (
-    RemoteContainerStateEvaluatorAdapter,
-)
-from ontobdc.container.plugin.machine.container_remote.port import (
-    RemoteContainerProcessStatePort,
-    RemoteContainerStateEvaluatorPort,
-)
-
+from infobim.project.domain.model.remote import RemoteContainerUrl
 from infobim.project.plugin.machine.project_remote.port import (
     ProjectRemoteProcessStatePort,
     ProjectRemoteStateEvaluatorPort,
@@ -45,48 +37,44 @@ class ProjectRemoteStateEvaluatorAdapter(ProjectRemoteStateEvaluatorPort):
     """
     Reads the remote connection on disk and reports the state it is already in.
 
-    The OntoBDC remote container connection's own evaluation runs first and
-    unchanged; the InfoBIM states continue from where it stopped. The two
-    enums share their values, which is what lets the container's answer be
-    read as a project state.
+    Each state before the container refresh resolves its own capability and asks
+    whether it already considers itself satisfied. Nothing from the refresh on
+    is a cheaply re-checkable fact: project_set replaces a file from the
+    network, and project_refreshed is itself a nested machine run.
     """
 
     def __init__(self) -> None:
-        self._container_evaluator: RemoteContainerStateEvaluatorPort = (
-            RemoteContainerStateEvaluatorAdapter()
-        )
+        self._capability_loader: CapabilityLoader = CapabilityLoader(root_packages=("infobim",))
 
     def evaluate(self, context: CliContextPort) -> ProjectRemoteProcessStatePort:
-        container_state: RemoteContainerProcessStatePort = (
-            self._container_evaluator.evaluate(context)
-        )
-        reached_state: ProjectRemoteProcessStatePort = ProjectRemoteProcessState(
-            container_state.value
-        )
-        if reached_state != ProjectRemoteProcessState.CONTAINER_REFRESHED:
-            return reached_state
+        reached_state: ProjectRemoteProcessStatePort = ProjectRemoteProcessState.UNDEFINED
+        state_name: str
+        for state_name in ProjectRemoteStatechart.sequence()[1:]:
+            state: ProjectRemoteProcessStatePort = ProjectRemoteProcessState.get_state(state_name)
+            if state == ProjectRemoteProcessState.CONTAINER_REFRESHED:
+                return reached_state
 
-        # Nothing past the container connection is a cheaply re-checkable
-        # fact either: project_set replaces a file from the network, and
-        # project_refreshed is itself a nested machine run. Both are always
-        # re-verified rather than trusted from a past run.
+            capability: CapabilityPort = _load_state_capability(self._capability_loader, state)
+            is_satisfied: Any = getattr(capability, "is_satisfied", None)
+            if not callable(is_satisfied) or not is_satisfied(context):
+                return reached_state
+
+            reached_state = state
+
         return reached_state
 
 
 class ProjectRemoteStateTransitionHandler:
     """
-    Drives an OntoBDC remote container connection all the way to being an
+    Drives the connection to a remote OntoBDC Container all the way to being an
     InfoBIM project.
 
-    The container states are reached by the container's own capabilities,
-    named here rather than rewritten, and the project states by InfoBIM's.
     Each target state's capability is resolved by id through
-    CapabilityLoader, scanning both root packages, never by importing a
-    concrete capability class.
+    CapabilityLoader, never by importing a concrete capability class.
     """
 
     STATE_CONTEXT_NAME: ClassVar[str] = "ProjectRemoteProcessStatePort"
-    CAPABILITY_ROOT_PACKAGES: ClassVar[Tuple[str, ...]] = ("ontobdc", "infobim")
+    CAPABILITY_ROOT_PACKAGES: ClassVar[Tuple[str, ...]] = ("infobim",)
 
     def __init__(
         self,
@@ -172,6 +160,7 @@ class ProjectRemoteStateTransitionHandler:
             return False
 
         if to_state in (
+            ProjectRemoteProcessState.REMOTE_CONTAINER_REACHABLE,
             ProjectRemoteProcessState.STORAGE_ROOT_RECOVERED,
             ProjectRemoteProcessState.TEMP_STORAGE_ROOT_INITIALIZED,
             ProjectRemoteProcessState.CONTAINER_CREATED,
@@ -180,7 +169,7 @@ class ProjectRemoteStateTransitionHandler:
             ProjectRemoteProcessState.PROJECT_SET,
         ):
             # None of these is ever observable from disk: reachability,
-            # right before all of them, has no persisted fact of its own
+            # the first of them, has no persisted fact of its own
             # and is always re-verified, so the evaluator can never walk
             # past it. Success here can only be confirmed by having just
             # performed it.

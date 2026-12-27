@@ -16,31 +16,31 @@ class ProjectRemoteStatechart:
 
     CAPABILITY_IDS: ClassVar[Dict[str, str]] = {
         "remote_file_available": (
-            "org.ontobdc.container.plugin.capability.transformation.target."
+            "org.infobim.project.plugin.capability.transformation.target."
             "remote_file_available"
         ),
         "remote_container_reachable": (
-            "org.ontobdc.container.plugin.capability.transformation.target."
+            "org.infobim.project.plugin.capability.transformation.target."
             "remote_container_reachable"
         ),
         "storage_root_recovered": (
-            "org.ontobdc.cli.plugin.capability.transformation.target."
+            "org.infobim.project.plugin.capability.transformation.target."
             "storage_root_recovered"
         ),
         "temp_storage_root_initialized": (
-            "org.ontobdc.cli.plugin.capability.transformation.target."
+            "org.infobim.project.plugin.capability.transformation.target."
             "temp_storage_root_initialized"
         ),
         "container_created": (
-            "org.ontobdc.container.plugin.capability.transformation.target."
+            "org.infobim.project.plugin.capability.transformation.target."
             "container_created"
         ),
         "container_files_downloaded": (
-            "org.ontobdc.container.plugin.capability.transformation.target."
+            "org.infobim.project.plugin.capability.transformation.target."
             "container_files_downloaded"
         ),
         "container_refreshed": (
-            "org.ontobdc.container.plugin.capability.transformation.target."
+            "org.infobim.project.plugin.capability.transformation.target."
             "container_refreshed"
         ),
         "project_set": (

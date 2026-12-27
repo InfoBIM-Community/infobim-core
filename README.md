@@ -182,7 +182,6 @@ The cache file is named `<place-or-unplaced>[-<IfcClass>][-direct].<signature>.i
 | `infobim ifc --ifc-class <class> --describe [--schema IFC2X3\|IFC4\|IFC4X3]` | Attributes and applicable property/quantity sets from the schema and ifcopenshell templates. Schema defaults to `IFC4`. No project is required. |
 | `infobim ifc --guid <IfcProject GlobalId> --ifc-model-path .__infobim__ --units` | Unit fields of the IfcProject descriptor (`LENGTHUNIT` and the rest of `IfcUnitEnum` except `USERDEFINED`). |
 | `infobim ifc --guid <IfcProject GlobalId> --ifc-model-path .__infobim__ --units --update '<json>'` | Sets or clears those units in `ifc_project.ttl`. A symbol the unit type does not offer is refused. Derived units are left as they are. |
-| `infobim ifc --term "<term>" --point <drawing.dxf\|drawing.dwg> [--ifc-model-path <model.ifc>]` | Opens the drawing in the Qt 2D viewer, picks points, and creates elements of the kind the term names. Without `--ifc-model-path` they go into the project's model, named from the IfcProject GlobalId, created when it is missing. |
 
 The same `--guid` commands read and write the IfcProject when `--ifc-model-path` is `.__infobim__`. Changes go to `ifc_project.ttl`, not to an IFC file. A quantity set, or a property that is not a single value, is refused.
 
@@ -198,7 +197,7 @@ Class, attribute, property and property-set labels come from the IFC 4.3 buildin
 
 Those labels are returned by `project --federated`, `project --federate-new --list`, `project --federated-entities`, `ifc --describe`, `ifc --inspect` and `ifc --pset`.
 
-`infobim context --term <term> --inspect` is OntoBDC's ontology-dictionary lookup. `infobim context --entity <term> --describe` returns the published facade, or the IFC4 class definition, or a search of AECO kinds and IFC class names (`kind` is `facade`, `definition` or `search`). `infobim context --entity <term> --inspect` resolves an IFC class name to its IFC4 ifcOWL URI.
+`infobim context --entity <term> --describe` returns the published facade, or the IFC4 class definition, or a search of AECO kinds and IFC class names (`kind` is `facade`, `definition` or `search`). `infobim context --entity <term> --inspect` resolves an IFC class name to its IFC4 ifcOWL URI.
 
 ## Disciplines
 
@@ -265,7 +264,7 @@ src/infobim/
 ├── project/    project, federation, merge
 ├── ifc/        elements, health, property sets, units
 ├── drawing/    view discovery, DWG to DXF (drawing/node)
-├── context/    term, entity and kind lookup
+├── context/    entity and kind lookup
 ├── annotate/   annotation commands and CSV store
 ├── comment/    comments, including on IFC elements
 ├── _2d/        Qt DXF viewer (package infobim[2d])
@@ -289,4 +288,4 @@ PYTHONPATH="$PWD/src:$PWD" python -m pytest -q test/e2e
 PYTHONPATH="$PWD/src:$PWD" python -m pytest -q test/unit
 ```
 
-End-to-end tests run the `infobim` executable in a subprocess with `--json`. See `test/e2e/README.md` and `test/e2e/annotate/README.md`.
+End-to-end tests run the `infobim` executable in a subprocess with `--json`. See `test/e2e/README.md` and `test/e2e/annotate/README.md`. The queue-panel suite covers `project --inspect`, `--refresh`, `--federated`, `--federated-spreadsheets`, `--entity`, `--entity Day --list`, `--move`, `annotate --list` and `context --entity IfcProject --inspect`. The startup suite covers `project --list --json`, `init --json` and `project --attach --project-path <path> --json --config` with the multiline YAML body dDock passes.

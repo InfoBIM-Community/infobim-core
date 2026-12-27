@@ -5,7 +5,7 @@ from ontobdc.cli.domain.response.command import CommandResponse
 from ontobdc.shared.adapter.capability import TransactionCapability
 from ontobdc.shared.domain.model.capability import CapabilityMetadata
 
-from ontobdc.container.domain.model.remote import RemoteContainerUrl
+from infobim.project.domain.model.remote import RemoteContainerUrl
 from infobim.project.plugin.machine.project_refresh.machine import (
     ProjectRefreshStateTransitionHandler,
 )

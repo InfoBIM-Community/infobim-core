@@ -7,8 +7,8 @@ class ProjectRemoteProcessState(ProjectRemoteProcessStatePort):
     """
     The states an InfoBIM remote project connection passes through.
 
-    The OntoBDC remote container connection's own states are repeated here,
-    in the order the connection reaches them, and the project states
+    The states of the connection to the remote container come first, in the
+    order the connection reaches them, and the project states
     follow: the reserved dataset and the IfcProject it declares, set
     directly from the downloaded remote file, and the InfoBIM-specific
     refresh on top of it.

@@ -263,6 +263,8 @@ class DxfViewerSession(DxfViewerSessionPort):
             raise RuntimeError(
                 "Point capture was closed before a double click finished it."
             )
+        # Accepting the dialog hid it: the drawing stays on screen for what is asked next.
+        self.show()
         return capture.points()
 
     def request_annotation_details(self) -> Dict[str, str]:

@@ -8,7 +8,7 @@ from ontobdc.cli.domain.model.command import CliCommandMetadata
 from ontobdc.cli.domain.request.command import CliCommandRequest
 from ontobdc.cli.domain.response.command import CommandResponse
 from ontobdc.cli.domain.exception.command import CliCommandArgumentException
-from ontobdc.container.domain.model.remote import RemoteContainerUrl
+from infobim.project.domain.model.remote import RemoteContainerUrl
 
 from infobim.project.plugin.machine.project_remote.machine import (
     ProjectRemoteStateTransitionHandler,

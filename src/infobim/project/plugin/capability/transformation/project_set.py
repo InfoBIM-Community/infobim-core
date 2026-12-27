@@ -7,9 +7,9 @@ from ontobdc.shared.domain.model.capability import CapabilityMetadata
 from ontobdc.storage.adapter.obdc import StorageObdcRepository
 from ontobdc.storage.domain.port.obdc import StorageObdcRemoteModelPort
 
-from ontobdc.container.adapter.remote_file import RemoteFileDownloader
-from ontobdc.container.domain.model.remote import RemoteContainerUrl
-from ontobdc.container.domain.port.downloader import RemoteFileDownloaderPort
+from infobim.project.adapter.remote_file import RemoteFileDownloader
+from infobim.project.domain.model.remote import RemoteContainerUrl
+from infobim.project.domain.port.downloader import RemoteFileDownloaderPort
 
 from infobim.ifc.plugin.capability.transformation.ifc_project_ready import (
     IfcProjectReadyCapability,

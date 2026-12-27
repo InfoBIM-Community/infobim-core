@@ -15,7 +15,10 @@ from infobim.ifc.adapter.triple_model import IfcModelFromTriples
 
 class IfcStoreyNormalization:
     """
-    The storeys the copy of an element is in, made the ones of the federation.
+    The sites, the buildings and the storeys the copy of an element is in, made the ones of the federation.
+
+    A site and a building are resolved as a storey is, without the coincidence: the federation has a file for the GlobalId of the
+    original, or the original is imported to one. They are not in the index of the storeys.
 
     The copy has, for each storey of the original it is related to, a stand-in that points to it. A storey of the
     federation is a file of the federation directory named by the GlobalId of the storey, with the storey alone, under the
@@ -33,19 +36,23 @@ class IfcStoreyNormalization:
     """
 
     COVERAGE: ClassVar[float] = 0.5
+    STOREY_CLASS: ClassVar[str] = "IfcBuildingStorey"
+    CLASSES: ClassVar[Tuple[str, ...]] = ("IfcSite", "IfcBuilding", STOREY_CLASS)
 
     @classmethod
     def normalize(cls, project_path: Path, source: Any, federated: Any, directory: Path, origin: IfcOriginalFile) -> List[Dict[str, str]]:
-        """Normalize every storey stand-in of the federated model; returns, for each, what it was and how it was resolved."""
+        """Normalize every site, building and storey stand-in of the federated model; returns, for each storey, what it was and how it was resolved."""
         done: List[Dict[str, str]] = []
-        for stand_in in federated.by_type("IfcBuildingStorey"):
-            mark: Optional[str] = stand_in.ObjectType
-            if mark is None or not mark.startswith(IfcStandIn.POINTER):
-                continue
-            original: Any = source.by_guid(mark[len(IfcStandIn.POINTER):])
-            target, how = cls._resolve(project_path, source, original, directory, origin)
-            cls._point(federated, stand_in, target, directory, project_path)
-            done.append({"original": str(original.GlobalId), "storey": target["GlobalId"], "name": str(target["Name"] or ""), "how": how})
+        for ifc_class in cls.CLASSES:
+            for stand_in in federated.by_type(ifc_class):
+                mark: Optional[str] = stand_in.ObjectType
+                if mark is None or not mark.startswith(IfcStandIn.POINTER):
+                    continue
+                original: Any = source.by_guid(mark[len(IfcStandIn.POINTER):])
+                target, how = cls._resolve(project_path, source, original, directory, origin)
+                cls._point(federated, stand_in, target, directory, project_path)
+                if ifc_class == cls.STOREY_CLASS:
+                    done.append({"original": str(original.GlobalId), "storey": target["GlobalId"], "name": str(target["Name"] or ""), "how": how})
 
         return done
 
@@ -54,14 +61,15 @@ class IfcStoreyNormalization:
         import ifcopenshell
 
         own: Path = directory / f"{original.GlobalId}.ifc"
+        is_storey: bool = original.is_a(cls.STOREY_CLASS)
         if own.is_file():
             model: Any = ifcopenshell.open(str(own))
-            storey: Any = cls._storey(model, str(original.GlobalId))
-            if not IfcStoreyIndex.has(project_path, str(original.GlobalId)):
-                cls._index(project_path, storey, own)
-            return cls._info(storey), "federated"
+            place: Any = cls._place(model, str(original.GlobalId), str(original.is_a()))
+            if is_storey and not IfcStoreyIndex.has(project_path, str(original.GlobalId)):
+                cls._index(project_path, place, own)
+            return cls._info(place), "federated"
 
-        matched: Optional[Dict[str, Any]] = cls._coincident(project_path, original)
+        matched: Optional[Dict[str, Any]] = cls._coincident(project_path, original) if is_storey else None
         if matched is not None:
             return matched, "coincident"
 
@@ -73,12 +81,12 @@ class IfcStoreyNormalization:
         return {"GlobalId": str(storey.GlobalId), "Name": storey.Name, "Description": storey.Description}
 
     @classmethod
-    def _storey(cls, model: Any, guid: str) -> Any:
-        storeys: List[Any] = [storey for storey in model.by_type("IfcBuildingStorey") if storey.GlobalId == guid]
-        if len(storeys) != 1:
-            raise LookupError(f"The federation file {guid}.ifc has {len(storeys)} IfcBuildingStorey with that GlobalId, and it has to have exactly one.")
+    def _place(cls, model: Any, guid: str, ifc_class: str) -> Any:
+        places: List[Any] = [place for place in model.by_type(ifc_class) if place.GlobalId == guid]
+        if len(places) != 1:
+            raise LookupError(f"The federation file {guid}.ifc has {len(places)} {ifc_class} with that GlobalId, and it has to have exactly one.")
 
-        return storeys[0]
+        return places[0]
 
     @classmethod
     def _coincident(cls, project_path: Path, original: Any) -> Optional[Dict[str, Any]]:
@@ -104,7 +112,7 @@ class IfcStoreyNormalization:
 
         model: Any = ifcopenshell.open(str(project_path / entry["file"]))
 
-        return cls._storey(model, entry["guid"]).Description
+        return cls._place(model, entry["guid"], cls.STOREY_CLASS).Description
 
     @classmethod
     def _index(cls, project_path: Path, storey: Any, path: Path) -> None:
@@ -129,7 +137,7 @@ class IfcStoreyNormalization:
         IfcProjectContexts.register(model)
         projects: List[Any] = list(model.by_type("IfcProject"))
         if len(projects) != 1:
-            raise LookupError(f"The model of the storey has {len(projects)} IfcProject, and the storey is decomposed by exactly one.")
+            raise LookupError(f"The model of the place has {len(projects)} IfcProject, and the place is decomposed by exactly one.")
         import ifcopenshell.guid
 
         model.create_entity(
@@ -146,14 +154,15 @@ class IfcStoreyNormalization:
         import ifcopenshell
 
         saved: Any = ifcopenshell.open(str(target))
-        storey: Any = cls._storey(saved, guid)
-        cls._index(project_path, storey, target)
+        place: Any = cls._place(saved, guid, str(original.is_a()))
+        if original.is_a(cls.STOREY_CLASS):
+            cls._index(project_path, place, target)
 
-        return cls._info(storey)
+        return cls._info(place)
 
     @classmethod
     def _point(cls, federated: Any, stand_in: Any, target: Dict[str, Any], directory: Path, project_path: Path) -> None:
-        """Make the stand-in point to the storey of the federation."""
+        """Make the stand-in point to the place of the federation."""
         pointer: str = f"{IfcStandIn.POINTER}{target['GlobalId']}"
         stand_in.ObjectType = pointer
         stand_in.Name = pointer
@@ -163,7 +172,7 @@ class IfcStoreyNormalization:
             if relation.is_a("IfcRelAssociatesDocument") and relation.RelatingDocument.is_a("IfcDocumentReference")
         ]
         if len(references) != 1:
-            raise LookupError(f"The stand-in {stand_in.GlobalId} has {len(references)} references to a document, and it has exactly one that points to the storey.")
+            raise LookupError(f"The stand-in {stand_in.GlobalId} has {len(references)} references to a document, and it has exactly one that points to the place.")
         reference: Any = references[0]
         file: IfcOriginalFile = IfcOriginalFile.of(project_path, directory / f"{target['GlobalId']}.ifc")
         reference.Location = file.location

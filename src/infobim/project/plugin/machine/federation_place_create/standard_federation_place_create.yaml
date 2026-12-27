@@ -1,0 +1,50 @@
+statechart:
+  name: StandardFederationPlaceCreate
+  label:
+    en: "InfoBIM Federation Place Creation"
+    pt-br: "Criação de Lugar na Federação InfoBIM"
+  description:
+    en: "Create a site, a building or a storey in the federation of an InfoBIM project."
+    pt-br: "Cria um terreno, um edifício ou um pavimento na federação de um projeto InfoBIM."
+
+  root state:
+    name: standard_federation_place_create
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state, before the place is created."
+          pt-br: "Estado inicial, antes de o lugar ser criado."
+        transitions:
+          - target: place_file_written
+            guard: handler.can_transit_to(to_state = FederationPlaceCreateProcessStatePort.PLACE_FILE_WRITTEN)
+            action: handler.perform_state_transition(to_state = FederationPlaceCreateProcessStatePort.PLACE_FILE_WRITTEN)
+            contract:
+              - after: handler.validate_state_transition(from_state = FederationPlaceCreateProcessStatePort.UNDEFINED, to_state = FederationPlaceCreateProcessStatePort.PLACE_FILE_WRITTEN)
+
+      - name: place_file_written
+        label:
+          en: "Place File Written"
+          pt-br: "Arquivo do Lugar Gravado"
+        description:
+          en: "The IFC file of the place is in the federation directory."
+          pt-br: "O arquivo IFC do lugar está no diretório da federação."
+        transitions:
+          - target: place_indexed
+            guard: handler.can_transit_to(to_state = FederationPlaceCreateProcessStatePort.PLACE_INDEXED)
+            action: handler.perform_state_transition(to_state = FederationPlaceCreateProcessStatePort.PLACE_INDEXED)
+            contract:
+              - after: handler.validate_state_transition(from_state = FederationPlaceCreateProcessStatePort.PLACE_FILE_WRITTEN, to_state = FederationPlaceCreateProcessStatePort.PLACE_INDEXED)
+
+      - name: place_indexed
+        type: final
+        label:
+          en: "Place Indexed"
+          pt-br: "Lugar Indexado"
+        description:
+          en: "The place is in the index of the federation and, when it is a storey, in the index of the storeys."
+          pt-br: "O lugar está no índice da federação e, sendo pavimento, no índice de pavimentos."
