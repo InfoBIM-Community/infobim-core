@@ -53,6 +53,7 @@ class ProjectAttachCommand(CliCommandPort):
             {
                 "accepts": ["--project-path", "--project"],
                 "valued": True,
+                "optional": True,
                 "parameter": "project_path",
                 "description": (
                     "Filesystem path of the imported InfoBIM project "
@@ -64,6 +65,7 @@ class ProjectAttachCommand(CliCommandPort):
             {
                 "accepts": ["--config"],
                 "valued": True,
+                "optional": True,
                 "parameter": "config",
                 "description": (
                     "The config of the application, as text (YAML or JSON), "

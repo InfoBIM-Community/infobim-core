@@ -7,12 +7,12 @@ name = "infobim"
 authors = [
     { name = "Elias Magalhães", email = "elias@brasidata.com" }
 ]
-version = "1.1.0"
+version = "1.2.0"
 description = "InfoBIM"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "ontobdc>=1.1.0",
+    "ontobdc>=1.2.0",
     "brasidatacenter>=1.1.0",
     "openpyxl>=3.1",
     "matplotlib>=3.8",

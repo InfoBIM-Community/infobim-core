@@ -65,6 +65,8 @@ pip install -e ../brasidatacenter -e ../ontobdc-wip -e .
 
 Every command can be rendered as Rich text (the default), `--json`, or `--html`. `--silent` and `-s` suppress the response. An interactive command (`project --inspect --interactive`) rejects `--json` and `--html`. `infobim` with no arguments, `infobim hello`, `infobim --help` and `infobim -h` print the command tree. `infobim --version` and `infobim -v` print the installed distribution version.
 
+`infobim <command> --help` starts with a few examples ready to be copied, and `infobim <command> --examples` shows complete flows, step by step (`project`, `ifc`, `drawing`, `annotate`, `comment`, `context` and `run`). A rejected invocation says which flag is wrong, or lacks its value, and shows the closest command and the examples.
+
 A project command uses the project of the current directory, or `--global-id` (the IfcProject GlobalId, or the container storage id).
 
 ## Quick start
@@ -87,7 +89,7 @@ infobim ifc --health --ifc-model-path estrutura.ifc
 
 ## Project
 
-`infobim project --create "<title>"` makes a folder from the title's slug, registers it in the storage index, writes the reserved dataset `.__infobim__/`, and refreshes the project.
+`infobim project --create "<title>"` makes a folder from the title's slug, registers it in the storage index, writes the reserved dataset `.__infobim__/`, and refreshes the project. The folder is made in the current directory. The answer has the `global_id` of the project and the command that inspects it.
 
 ```text
 hospital-norte/

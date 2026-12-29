@@ -75,7 +75,8 @@ class InfoBIMBaseCommand(CliCommandPort, LoggerAwarePort):
         excluded_command_ids: Tuple[str, ...] = (),
     ) -> HelpCommandResponse:
         """
-        Render the InfoBIM command tree as a ``HelpCommandResponse``.
+        List the InfoBIM commands, as data, in a ``HelpCommandResponse``: the
+        terminal draws the tree from it and the ddock reads it as it is.
 
         Concrete leaf commands that need to print the command inventory
         (welcome, …) delegate to this helper instead of rebuilding the
@@ -90,20 +91,23 @@ class InfoBIMBaseCommand(CliCommandPort, LoggerAwarePort):
         excluded: Tuple[str, ...] = (
             excluded_command_ids or self.EXCLUDED_COMMAND_IDS
         )
-        command_tree: str = CommandTreeAdapter(
+        catalog: List[Dict[str, Any]] = CommandTreeAdapter(
             logger=self._logger,
             root_package=self.ROOT_PACKAGE,
             executable=self.EXECUTABLE,
             excluded_command_ids=excluded,
             executable_aliases=self.EXECUTABLE_ALIASES,
-        ).render()
+        ).catalog()
 
         return HelpCommandResponse(
             title=title,
             description=description,
             content={
                 "Usage": f"{self.EXECUTABLE} <command> [flags/parameters]",
-                "Commands": command_tree,
+                "Examples": list(self.METADATA.examples),
+                "Commands": catalog,
+                "Help of a command": f"{self.EXECUTABLE} project --help",
+                "More examples": f"{self.EXECUTABLE} project --examples",
             },
         )
 
@@ -180,16 +184,16 @@ class CliBaseCommand(CliCommandPort, LoggerAwarePort):
                 root_package=self.ROOT_PACKAGE,
             ).get_all()
         ]
-        command_tree: str = CommandTreeAdapter(
+        catalog: List[Dict[str, Any]] = CommandTreeAdapter(
             logger=self._logger,
             root_package=self.ROOT_PACKAGE,
             executable=self.EXECUTABLE,
             command_classes=component_commands,
-        ).render()
+        ).catalog()
 
-        content: Dict[str, str] = {
+        content: Dict[str, Any] = {
             "Usage": f"{self.EXECUTABLE} {self.COMPONENT} [flags/parameters]",
-            "Commands": command_tree,
+            "Commands": catalog,
         }
 
         return HelpCommandResponse(

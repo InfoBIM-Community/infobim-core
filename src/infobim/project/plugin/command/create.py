@@ -1,7 +1,8 @@
-from typing import Any, ClassVar, Dict, List
+from typing import Any, ClassVar, Dict, List, Optional
 from pathlib import Path
 
 from ontobdc.cli.adapter.logger import NullLogRepository
+from ontobdc.shared.adapter.parameter import RequiredParameter
 from ontobdc.shared.adapter.slug import TitleSlug
 from ontobdc.cli.domain.port.logger import LoggerAwarePort, LogRepositoryPort
 from ontobdc.cli.domain.model.logger import LogStrategyConfig
@@ -14,6 +15,7 @@ from ontobdc.cli.domain.response.command import (
 )
 from ontobdc.cli.domain.exception.command import CliCommandArgumentException
 
+from infobim.project.adapter.contract import ProjectGuard
 from infobim.project.plugin.command.refresh import ProjectRefreshCommand
 from infobim.project.plugin.machine.project_create.machine import ProjectCreateStateTransitionHandler
 
@@ -37,7 +39,7 @@ class ProjectCreateCommand(CliCommandPort, LoggerAwarePort):
     METADATA: CliCommandMetadata = CliCommandMetadata(
         id="project_create",
         logical_component="project",
-        description="Create a new InfoBIM Project with the given name.",
+        description="Create a new InfoBIM Project with the given name, in the current folder. To create it in another one, go to that folder first.",
         arguments=[
             {
                 "accepts": [
@@ -122,7 +124,8 @@ class ProjectCreateCommand(CliCommandPort, LoggerAwarePort):
     def run(self) -> CommandResponse:
         """
         Drive the target path all the way to being an InfoBIM project, then
-        refresh it.
+        refresh it. The answer starts with the id of the project and the
+        commands that read it, so whoever created it can go on from there.
         """
         handler: ProjectCreateStateTransitionHandler = (
             ProjectCreateStateTransitionHandler(
@@ -139,7 +142,20 @@ class ProjectCreateCommand(CliCommandPort, LoggerAwarePort):
             return refresh_response
 
         refresh_content: Dict[str, Any] = refresh_response.content or {}
+        project_path: Path = Path(
+            RequiredParameter.of(self._request.context, "container_path")
+        )
+        global_id: Optional[str] = ProjectGuard.ifc_project_global_id(project_path)
+        if global_id is None:
+            raise ValueError(f"The IfcProject of {project_path} has no GlobalId.")
+
         create_response.content = {
+            "global_id": global_id,
+            "next_steps": [
+                # A GlobalId may have a `$`, which the shell expands outside single quotes.
+                f"infobim project --global-id '{global_id}' --inspect",
+                "infobim project --list",
+            ],
             **(create_response.content or {}),
             "refresh_container_visited_states": refresh_content.get(
                 "container_visited_states", []

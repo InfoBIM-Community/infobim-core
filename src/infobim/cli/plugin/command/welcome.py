@@ -37,6 +37,24 @@ class InfoBIMWelcomeCommand(InfoBIMBaseCommand):
                 ),
             },
         ],
+        examples=[
+            {
+                "description": "Prepare the current folder, once",
+                "command": "infobim init",
+            },
+            {
+                "description": "Create a project in it",
+                "command": 'infobim project --create "My project"',
+            },
+            {
+                "description": "List the projects, with the id of each one",
+                "command": "infobim project --list",
+            },
+            {
+                "description": "Inspect a project by its id",
+                "command": "infobim project --global-id PROJECT_ID --inspect",
+            },
+        ],
     )
 
     EXCLUDED_COMMAND_IDS: ClassVar[Tuple[str, ...]] = ("welcome",)

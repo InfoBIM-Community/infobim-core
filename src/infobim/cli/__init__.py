@@ -3,10 +3,8 @@ import sys
 from typing import Any, ClassVar, Dict, List, Optional, Tuple
 from functools import partial
 
-from ontobdc.cli import (
-    BORDERLESS_ENVIRONMENT_VARIABLE,
-    CliParameterValidationOrchestrator,
-)
+from ontobdc.cli import BORDERLESS_ENVIRONMENT_VARIABLE
+from ontobdc.cli.adapter.parameter_validation import CliParameterValidationOrchestrator
 from ontobdc.cli.adapter.loader import ExceptionCommandResponseLoader
 from ontobdc.cli.adapter.logger import (
     InLineLogger,

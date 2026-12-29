@@ -139,17 +139,17 @@ class TwoDBaseCommand(CliCommandPort, LoggerAwarePort):
             (self.COMPONENT, command_class)
             for command_class in TwoDCommandLoader(self._logger).get_all()
         ]
-        command_tree: str = CommandTreeAdapter(
+        catalog: List[Dict[str, Any]] = CommandTreeAdapter(
             logger=self._logger,
             root_package=self.ROOT_PACKAGE,
             executable=self.EXECUTABLE,
             command_classes=component_commands,
-        ).render()
+        ).catalog()
 
-        content: Dict[str, str] = {
+        content: Dict[str, Any] = {
             "Status": "2D viewer is installed and enabled.",
             "Usage": f"{self.EXECUTABLE} {self.COMPONENT} [flags/parameters]",
-            "Commands": command_tree,
+            "Commands": catalog,
         }
 
         return HelpCommandResponse(
