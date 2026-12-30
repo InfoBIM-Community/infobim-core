@@ -28,7 +28,7 @@ class IfcFederatedMerge:
     """
 
     #: The version of the joining: a change of what the join does is a change of the signature, so the joins made before are made again.
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     SOURCE_RELATIONSHIP_NAME: ClassVar[str] = "Source"
 
     @classmethod
@@ -71,8 +71,10 @@ class IfcFederatedMerge:
         migrators: List[Any] = [ifcopenshell.util.schema.Migrator() for _ in files]
         project: Optional[Any] = None
         contexts: Dict[Tuple[Any, ...], int] = {}
+        applications: Dict[Tuple[Any, ...], int] = {}
 
         for file, migrator in zip(files, migrators):
+            cls._reuse_applications(file, migrator, applications)
             projects: List[Any] = list(file.by_type("IfcProject"))
             if len(projects) != 1:
                 raise LookupError(f"A file to join has {len(projects)} IfcProject, and it has one.")
@@ -95,14 +97,17 @@ class IfcFederatedMerge:
                 contexts[key] = copied.id()
                 if not context.is_a("IfcGeometricRepresentationSubContext") and copied not in (project.RepresentationContexts or ()):
                     project.RepresentationContexts = (*(project.RepresentationContexts or ()), copied)
+            cls._remember_applications(target, applications)
 
         elements: Dict[str, int] = {}
         for (path, guid), file, migrator in zip(sources, files, migrators):
+            cls._reuse_applications(file, migrator, applications)
             try:
                 element: Any = file.by_guid(guid)
             except RuntimeError as error:
                 raise LookupError(f"The file {path.name} has no element with the GlobalId {guid}.") from error
             elements[guid] = migrator.migrate(element, target).id()
+            cls._remember_applications(target, applications)
 
         stand_ins: Dict[Tuple[str, str], int] = {}
         replaced: List[set] = []
@@ -125,6 +130,7 @@ class IfcFederatedMerge:
             replaced.append(gone)
 
         for file, migrator, gone in zip(files, migrators, replaced):
+            cls._reuse_applications(file, migrator, applications)
             for root in file.by_type("IfcRoot"):
                 if root.id() in migrator.migrated_ids:
                     continue
@@ -137,6 +143,7 @@ class IfcFederatedMerge:
                 if related and all(found.id() in gone for found in related):
                     continue
                 migrator.migrate(root, target)
+            cls._remember_applications(target, applications)
 
         cls._join_relationships(target, "IfcRelAggregates", "RelatingObject", "RelatedObjects")
         cls._join_relationships(target, "IfcRelContainedInSpatialStructure", "RelatingStructure", "RelatedElements")
@@ -145,6 +152,23 @@ class IfcFederatedMerge:
         cls._name_stand_ins(target)
         target_path.parent.mkdir(parents=True, exist_ok=True)
         target.write(str(target_path))
+
+    @classmethod
+    def _application_key(cls, application: Any) -> Tuple[Any, ...]:
+        return (application.ApplicationIdentifier, application.ApplicationFullName, application.Version)
+
+    @classmethod
+    def _reuse_applications(cls, file: Any, migrator: Any, applications: Dict[Tuple[Any, ...], int]) -> None:
+        """Point a later file's IfcApplication at the one already joined, when the schema would call them the same."""
+        for application in file.by_type("IfcApplication"):
+            key = cls._application_key(application)
+            if key in applications:
+                migrator.migrated_ids[application.id()] = applications[key]
+
+    @classmethod
+    def _remember_applications(cls, model: Any, applications: Dict[Tuple[Any, ...], int]) -> None:
+        for application in model.by_type("IfcApplication"):
+            applications[cls._application_key(application)] = application.id()
 
     @classmethod
     def _reference_sources(cls, model: Any, project: Any, project_path: Path, sources: List[Tuple[Path, str]]) -> None:
