@@ -187,11 +187,35 @@ The cache file is named `<place-or-unplaced>[-<IfcClass>][-direct].<signature>.i
 
 The same `--guid` commands read and write the IfcProject when `--ifc-model-path` is `.__infobim__`. Changes go to `ifc_project.ttl`, not to an IFC file. A quantity set, or a property that is not a single value, is refused.
 
+## ICS visualization rules
+
+An Information Color Specification (`.icsx`) is an IDS-like file for visualization: each rule names which elements are shown and, optionally, the color and transparency they take. Unmatched elements are hidden. When several rules match, the first rule wins. The format is specified in [docs/ics.md](docs/ics.md).
+
+```bash
+infobim ics --validate cores-por-fase.icsx
+infobim ics --list
+infobim ics --evaluate cores-por-fase.icsx --ifc-model-path model.ifc
+infobim ics --evaluate cores-por-fase.icsx --federated
+infobim ics --from-element --guid ELEMENT_GUID
+infobim ics --create cores-por-fase.icsx --document DOCUMENT_JSON
+```
+
+`--inspect` returns the file as JSON. `--update` replaces the file from that JSON. Evaluation answers the matched elements of each rule, the resolved color of each shown element, the hidden GlobalIds, and the legend.
+
 ## IDS validation
 
-IDS validation checks the IFC models of a project against the `.ids` requirement files in that project: the information a contract or an edital asks the models to carry. The check produces a validation report.
+IDS validation checks the IFC models of a project against the `.ids` requirement files in that project: the information a contract or an edital asks the models to carry.
 
-In Coordination, the action is **Verify N model(s) with M IDS**, where N is the number of models and M is the number of IDS files.
+```bash
+infobim ids --validate walls-need-phase.ids
+infobim ids --list
+infobim ids --evaluate walls-need-phase.ids --ifc-model-path model.ifc
+infobim ids --evaluate walls-need-phase.ids --federated
+infobim ids --from-element --guid ELEMENT_GUID
+infobim ids --create walls-need-phase.ids --document DOCUMENT_JSON
+```
+
+`--evaluate` answers, for each specification, the elements its applicability catches, which pass, which fail, and `missing` on each failing element.
 
 ## bSDD
 
@@ -239,6 +263,26 @@ infobim drawing --view <sheet.dxf> --federate-view "<title>" --storey <storey-Gl
 
 `--regions` is a JSON array of `{minX, minY, maxX, maxY}`. A sheet viewport also needs `paperPerModel`. A DWG is federated from the DXF it was converted into (`--view` plus `--dxf`, with the same federate flags).
 
+## Drawing sheets
+
+A sheet template is the entity `SheetTemplate`. It holds a clean DXF with the frame and the title block, the paper size, and the ATTDEF tags read from that DXF. The ontology ships with InfoBIM; registering a template copies it into the project, creates the dataset of the entity, and writes the triples in that dataset's `payload/triple` and in the reserved index `payload/triple/sheet_templates.ttl`. The template is edited with the other entities (`infobim project --entity <id> --inspect|--update`). There is no Federate action for a template.
+
+```bash
+infobim drawing --sheet-template --register template.dxf --name "A3 title block" --paper-size A3
+infobim drawing --sheet-template --list
+infobim project --entity SheetTemplate --list
+```
+
+A drawing sheet is created from one template in the federated IFC. `IfcDocumentInformation` has no GlobalId, so the sheet is an `IfcAnnotation` associated with an `IfcDocumentInformation` and an `IfcDocumentReference` to the template DXF. Paper size, discipline, scale, revision and title-block values are property sets `EPset_Sheet` and `EPset_TitleBlock`. Sheets are indexed in `payload/triple/federated_sheets.ttl`, apart from the spatial federation. Placing model views on the sheet is not in this version; `EPset_SheetViews` is reserved for that.
+
+```bash
+infobim drawing --drawing-sheet --create --template <template-id> --number A-001 --title "Ground floor plan" --discipline Architectural --revision A --scale 1:100
+infobim drawing --drawing-sheet --guid <sheet-GlobalId> --update '{"DATE":"2026-01-15","RESPONSIBLE":"A. Designer"}'
+infobim drawing --drawing-sheet --guid <sheet-GlobalId> --generate
+```
+
+`--generate` writes the template DXF with the title block attributes filled. A sample A3 template is packaged at `infobim/drawing/fixture/a3_sheet_template.dxf`.
+
 ## Annotations, comments, 2D
 
 `infobim annotate` is OntoBDC's annotation commands, with `--global-id` as the project selector. Annotations are stored by `AnnotationCsvRepository`.
@@ -265,6 +309,8 @@ src/infobim/
 ├── cli/        init, serve, version, welcome
 ├── project/    project, federation, merge
 ├── ifc/        elements, health, property sets, units
+├── ics/        Information Color Specification (.icsx)
+├── ids/        Information Delivery Specification (.ids)
 ├── drawing/    view discovery, DWG to DXF (drawing/node)
 ├── context/    entity and kind lookup
 ├── annotate/   annotation commands and CSV store

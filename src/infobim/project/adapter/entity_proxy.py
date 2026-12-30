@@ -27,6 +27,9 @@ class ProjectEntityRepository(EntityRepositoryPort):
         return self._csv.data_source_exists(dataset_path) or self._turtle.data_source_exists(dataset_path)
 
     def create_data_source(self, dataset_path: Path) -> Path:
+        facade = self._turtle._facade(dataset_path)
+        if facade is not None and facade.entity_iri == "https://infobim.org/ontology/ns#SheetTemplate":
+            return self._turtle.create_data_source(dataset_path)
         return self._csv.create_data_source(dataset_path)
 
     def data_source_path(self, dataset_path: Path) -> Path:

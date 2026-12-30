@@ -1,0 +1,118 @@
+@prefix : <https://infobim.org/ontology/sheet_template.ttl#> .
+@prefix facade: <http://datacenter.app.br/ontology/tool/ontobdc/facade/ns.ttl#> .
+@prefix obdc: <http://datacenter.app.br/ontology/tool/ontobdc/core/ns.ttl#> .
+@prefix infobim: <https://infobim.org/ontology/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix schema: <http://schema.org/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://infobim.org/ontology/sheet_template.ttl>
+    rdf:type owl:Ontology ;
+    schema:name "Sheet Template"@en ,
+        "Modelo de prancha"@pt-br ,
+        "Plantilla de plano"@es ;
+    schema:description "A clean DXF sheet template: the frame, the title block and the fillable attribute tags read from the file."@en ,
+        "Um modelo limpo de prancha DXF: a moldura, o carimbo e as tags de atributo preenchíveis lidas do arquivo."@pt-br ,
+        "Una plantilla limpia de plano DXF: el marco, el cajetín y las etiquetas de atributo rellenables leídas del archivo."@es .
+
+infobim:SheetTemplate
+    rdf:type owl:Class , rdfs:Class ;
+    rdfs:subClassOf obdc:DataEntity ;
+    schema:name "Sheet template"@en ,
+        "Modelo de prancha"@pt-br ,
+        "Plantilla de plano"@es ;
+    dcterms:identifier "SheetTemplate" .
+
+:SheetTemplateFacade
+    rdf:type facade:DataEntityFacade ;
+    facade:isDeletable false ;
+    facade:isCreatable false ;
+    facade:isCommentable false ;
+    schema:identifier "sheet_template" ;
+    schema:name "Sheet template"@en ,
+        "Modelo de prancha"@pt-br ,
+        "Plantilla de plano"@es ;
+    schema:alternateName "Sheet templates"@en ;
+    schema:alternateName "Modelos de prancha"@pt-br ;
+    schema:alternateName "Plantillas de plano"@es ;
+    facade:isFacadeOf infobim:SheetTemplate ;
+    facade:hasFacadeField
+        :GlobalIdField ,
+        :NameField ,
+        :DrawingField ,
+        :PaperSizeField ,
+        :TitleBlockFieldsField .
+
+:GlobalIdField
+    rdf:type facade:FacadeField ;
+    schema:identifier "global_id" ;
+    schema:name "Global ID"@en ,
+        "Identificador global"@pt-br ,
+        "Identificador global"@es ;
+    facade:fieldDatatype xsd:string ;
+    facade:fieldOrder 0 ;
+    facade:isRequired true ;
+    facade:isMultivalued false ;
+    facade:isEditable false ;
+    facade:mapsToResource dcterms:identifier .
+
+:NameField
+    rdf:type facade:FacadeField ;
+    schema:identifier "name" ;
+    schema:name "Name"@en ,
+        "Nome"@pt-br ,
+        "Nombre"@es ;
+    facade:fieldDatatype xsd:string ;
+    facade:fieldOrder 1 ;
+    facade:isRequired true ;
+    facade:isMultivalued false ;
+    facade:isEditable true ;
+    facade:mapsToResource schema:name .
+
+:DrawingField
+    rdf:type facade:FacadeField ;
+    schema:identifier "drawing" ;
+    schema:name "Drawing"@en ,
+        "Desenho"@pt-br ,
+        "Dibujo"@es ;
+    schema:description "Path of the template DXF, relative to the project."@en ,
+        "Caminho do DXF do modelo, relativo ao projeto."@pt-br ,
+        "Ruta del DXF de la plantilla, relativa al proyecto."@es ;
+    facade:fieldDatatype xsd:string ;
+    facade:fieldOrder 2 ;
+    facade:isRequired true ;
+    facade:isMultivalued false ;
+    facade:isEditable true ;
+    facade:mapsToResource dcterms:source .
+
+:PaperSizeField
+    rdf:type facade:FacadeField ;
+    schema:identifier "paper_size" ;
+    schema:name "Paper size"@en ,
+        "Formato do papel"@pt-br ,
+        "Tamaño del papel"@es ;
+    facade:fieldDatatype xsd:string ;
+    facade:fieldOrder 3 ;
+    facade:isRequired true ;
+    facade:isMultivalued false ;
+    facade:isEditable true ;
+    facade:mapsToResource infobim:paperSize .
+
+:TitleBlockFieldsField
+    rdf:type facade:FacadeField ;
+    schema:identifier "title_block_fields" ;
+    schema:name "Title block fields"@en ,
+        "Campos do carimbo"@pt-br ,
+        "Campos del cajetín"@es ;
+    schema:description "DXF ATTDEF tags read from the template, separated by a vertical bar."@en ,
+        "Tags ATTDEF do DXF lidas do modelo, separadas por barra vertical."@pt-br ,
+        "Etiquetas ATTDEF del DXF leídas de la plantilla, separadas por barra vertical."@es ;
+    facade:fieldDatatype xsd:string ;
+    facade:fieldOrder 4 ;
+    facade:isRequired true ;
+    facade:isMultivalued true ;
+    facade:isEditable false ;
+    facade:mapsToResource infobim:titleBlockField .

@@ -65,7 +65,9 @@ class ProjectEntityUpdateCommand(EntityRepositoryProxy):
         Change the entity in the datasets of the project, or else the element of its IFC models.
         """
         try:
-            return super().run()
+            response: CommandResponse = super().run()
+            self._refresh_sheet_template()
+            return response
         except LookupError as not_kept:
             context: Any = self._request.context
             project_path: Path = Path(
@@ -84,3 +86,18 @@ class ProjectEntityUpdateCommand(EntityRepositoryProxy):
                 description=f"Changed {', '.join(changed) or 'nothing'} of the IFC element {global_id}.",
                 content={"global_id": global_id, "changed": changed},
             )
+
+    def _refresh_sheet_template(self) -> None:
+        """When a sheet template changes its drawing or paper size, re-read the ATTDEF tags."""
+        from infobim.drawing.adapter.sheet_template import SheetTemplateStore
+
+        context: Any = self._request.context
+        project_path: Path = Path(
+            RequiredParameter.of(context, self.TARGET.CONTAINER_KEY)
+        ).expanduser().resolve()
+        global_id: str = RequiredParameter.of(context, self.TARGET.ENTITY_KEY)
+        try:
+            SheetTemplateStore.get(project_path, global_id)
+        except LookupError:
+            return
+        SheetTemplateStore.refresh_derived(project_path, global_id)

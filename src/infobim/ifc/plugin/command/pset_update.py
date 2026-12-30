@@ -7,6 +7,7 @@ from ontobdc.cli.domain.request.command import CliCommandRequest
 from ontobdc.cli.domain.response.command import CommandResponse
 from ontobdc.container.plugin.command import entity_update as ontobdc_entity_update
 
+from infobim.drawing.adapter.paper_scale import FederatedPaperScale
 from infobim.ifc.adapter.element import IfcElementEntity
 from infobim.ifc.adapter.element_property_set_update import IfcElementPropertySetUpdate
 from infobim.project.adapter.contract import ProjectGuard
@@ -20,6 +21,8 @@ class IfcPsetUpdateCommand(CliCommandPort):
     ``name=value`` pairs, of the property and its new text; an empty text removes the property). One set is changed by
     each call: an application that changes several runs the command once for each. The model is written back only when
     something changed. Reading and writing IFC needs ``ifcopenshell``.
+
+    The scale of a federated page of a PDF, or image, is the size it takes, so changing it (``EPset_Drawing``) resizes the drawing.
     """
 
     METADATA: CliCommandMetadata = CliCommandMetadata(
@@ -151,7 +154,11 @@ class IfcPsetUpdateCommand(CliCommandPort):
             raise LookupError(f"No entity has the GlobalId {guid} in {where}.")
 
         path, model, element = located
-        changed: List[str] = IfcElementPropertySetUpdate.apply(element, set_name, changes)
+        changed: List[str]
+        if FederatedPaperScale.handles(project_path, guid, set_name, changes):
+            changed = FederatedPaperScale.apply(element, changes)
+        else:
+            changed = IfcElementPropertySetUpdate.apply(element, set_name, changes)
         if changed:
             IfcElementEntity.save(project_path, path, model)
 

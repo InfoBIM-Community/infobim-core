@@ -36,6 +36,10 @@ class DrawingBaseCommand(ComponentHelpCommand):
                 "description": "The same, for a DWG that was already converted",
                 "command": "infobim drawing --view sheet.dwg --dxf sheet.dxf",
             },
+            {
+                "description": "Register an A3 sheet template",
+                "command": "infobim drawing --sheet-template --register template.dxf --name \"A3 title block\" --paper-size A3",
+            },
         ],
     )
 

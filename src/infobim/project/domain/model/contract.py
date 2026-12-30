@@ -21,6 +21,8 @@ class ProjectContract:
     FEDERATED_STOREYS_FILE_NAME: ClassVar[str] = "federated_storeys.ttl"
     FEDERATED_ELEMENTS_FILE_NAME: ClassVar[str] = "federated_elements.ttl"
     FEDERATED_SPREADSHEETS_FILE_NAME: ClassVar[str] = "federated_spreadsheets.ttl"
+    SHEET_TEMPLATES_FILE_NAME: ClassVar[str] = "sheet_templates.ttl"
+    FEDERATED_SHEETS_FILE_NAME: ClassVar[str] = "federated_sheets.ttl"
 
     REPORT_DATASET_NAME: ClassVar[str] = ".__report__"
     REPORT_DATASET_TITLE: ClassVar[str] = "InfoBIM Report"

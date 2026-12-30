@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <info>
+    <title>Walls need a phase</title>
+    <description>Example IDS. Walls must carry Pset_InfoBIM_Fase.Fase.</description>
+  </info>
+  <specifications>
+    <specification name="Walls have Fase" ifcVersion="IFC4" identifier="walls-fase">
+      <applicability>
+        <entity>
+          <name>
+            <simpleValue>IFCWALL</simpleValue>
+          </name>
+        </entity>
+      </applicability>
+      <requirements>
+        <property dataType="IFCLABEL" cardinality="required">
+          <propertySet>
+            <simpleValue>Pset_InfoBIM_Fase</simpleValue>
+          </propertySet>
+          <baseName>
+            <simpleValue>Fase</simpleValue>
+          </baseName>
+        </property>
+      </requirements>
+    </specification>
+  </specifications>
+</ids>

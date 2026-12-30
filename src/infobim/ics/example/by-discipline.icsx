@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ics xmlns="https://infobim.org/ICS" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="1.0">
+  <info>
+    <title>Colors by discipline</title>
+    <description>Example visualization rules. Colors are examples, not an official palette.</description>
+    <purpose>Show elements classified as Electrical.</purpose>
+  </info>
+  <rules>
+    <rule name="Electrical" ifcVersion="IFC4" identifier="electrical">
+      <applicability>
+        <classification>
+          <value>
+            <simpleValue>Electrical</simpleValue>
+          </value>
+          <system>
+            <simpleValue>NBR 15965</simpleValue>
+          </system>
+        </classification>
+      </applicability>
+      <style color="#F28C28" transparency="0"/>
+    </rule>
+  </rules>
+</ics>

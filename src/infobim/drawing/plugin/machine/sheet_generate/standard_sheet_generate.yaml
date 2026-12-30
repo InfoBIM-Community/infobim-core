@@ -1,0 +1,36 @@
+statechart:
+  name: StandardSheetGenerate
+  label:
+    en: "InfoBIM Drawing Sheet Generation"
+    pt-br: "Geração de Prancha InfoBIM"
+  description:
+    en: "Generate the filled DXF of a drawing sheet."
+    pt-br: "Gera o DXF preenchido de uma prancha."
+
+  root state:
+    name: standard_sheet_generate
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state, before the DXF is generated."
+          pt-br: "Estado inicial, antes de o DXF ser gerado."
+        transitions:
+          - target: sheet_dxf_written
+            guard: handler.can_transit_to(to_state = SheetGenerateProcessStatePort.SHEET_DXF_WRITTEN)
+            action: handler.perform_state_transition(to_state = SheetGenerateProcessStatePort.SHEET_DXF_WRITTEN)
+            contract:
+              - after: handler.validate_state_transition(from_state = SheetGenerateProcessStatePort.UNDEFINED, to_state = SheetGenerateProcessStatePort.SHEET_DXF_WRITTEN)
+
+      - name: sheet_dxf_written
+        type: final
+        label:
+          en: "Sheet DXF Written"
+          pt-br: "DXF da Prancha Gravado"
+        description:
+          en: "The filled DXF of the sheet is written."
+          pt-br: "O DXF preenchido da prancha está gravado."

@@ -44,4 +44,22 @@ class DrawingExamplesCommand(ComponentExamplesCommand):
                 "command": "infobim drawing --view sheet.dxf",
             },
         ],
+        "Register a sheet template and generate a filled DXF": [
+            {
+                "description": "Register the template DXF",
+                "command": "infobim drawing --sheet-template --register template.dxf --name \"A3 title block\" --paper-size A3",
+            },
+            {
+                "description": "Create a sheet from the template id answered above",
+                "command": "infobim drawing --drawing-sheet --create --template TEMPLATE_ID --number A-001 --title \"Ground floor plan\" --discipline Architectural --revision A --scale 1:100",
+            },
+            {
+                "description": "Fill the remaining title block fields",
+                "command": "infobim drawing --drawing-sheet --guid SHEET_ID --update '{\"DATE\":\"2026-01-15\",\"RESPONSIBLE\":\"A. Designer\"}'",
+            },
+            {
+                "description": "Generate the filled DXF",
+                "command": "infobim drawing --drawing-sheet --guid SHEET_ID --generate",
+            },
+        ],
     }

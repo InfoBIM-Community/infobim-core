@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ics xmlns="https://infobim.org/ICS" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="1.0">
+  <info>
+    <title>Colors by IFC class</title>
+    <description>Example visualization rules. Colors are examples, not an official palette.</description>
+    <purpose>Show walls and doors by IFC class.</purpose>
+  </info>
+  <rules>
+    <rule name="Walls" ifcVersion="IFC4" identifier="walls">
+      <applicability>
+        <entity>
+          <name>
+            <simpleValue>IFCWALL</simpleValue>
+          </name>
+        </entity>
+      </applicability>
+      <style color="#5B8DEF" transparency="0"/>
+    </rule>
+    <rule name="Doors" ifcVersion="IFC4" identifier="doors">
+      <applicability>
+        <entity>
+          <name>
+            <simpleValue>IFCDOOR</simpleValue>
+          </name>
+        </entity>
+      </applicability>
+      <style color="#6B4F3A" transparency="0.2"/>
+    </rule>
+  </rules>
+</ics>

@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Information Color Specification (ICS) 1.0
+  Namespace: https://infobim.org/ICS
+
+  Applicability facet types mirror buildingSMART IDS 1.0
+  (http://standards.buildingsmart.org/IDS, schema version 1.0.0):
+  entity, partOf, classification, attribute, property, material, and idsValue.
+  A rule has applicability and an optional style. It has no requirements.
+-->
+<xs:schema xmlns:ics="https://infobim.org/ICS"
+           xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           targetNamespace="https://infobim.org/ICS"
+           elementFormDefault="qualified"
+           attributeFormDefault="unqualified"
+           version="1.0.0">
+	<xs:import namespace="http://www.w3.org/XML/1998/namespace" schemaLocation="http://www.w3.org/2001/xml.xsd"/>
+	<xs:import namespace="http://www.w3.org/2001/XMLSchema" schemaLocation="http://www.w3.org/2001/XMLSchema.xsd"/>
+	<xs:import namespace="http://www.w3.org/2001/XMLSchema-instance" schemaLocation="http://www.w3.org/2001/XMLSchema-instance"/>
+
+	<xs:element name="ics">
+		<xs:complexType>
+			<xs:sequence>
+				<xs:element name="info" type="ics:infoType"/>
+				<xs:element name="rules" type="ics:rulesType"/>
+			</xs:sequence>
+			<xs:attribute name="version" type="xs:string" use="optional" default="1.0"/>
+		</xs:complexType>
+	</xs:element>
+
+	<xs:complexType name="infoType">
+		<xs:sequence>
+			<xs:element name="title" type="xs:string"/>
+			<xs:element name="copyright" type="xs:string" minOccurs="0"/>
+			<xs:element name="version" type="xs:string" minOccurs="0"/>
+			<xs:element name="description" type="xs:string" minOccurs="0"/>
+			<xs:element name="author" minOccurs="0">
+				<xs:simpleType>
+					<xs:restriction base="xs:string">
+						<xs:pattern value="[^@]+@[^\.]+\..+"/>
+					</xs:restriction>
+				</xs:simpleType>
+			</xs:element>
+			<xs:element name="date" type="xs:date" minOccurs="0"/>
+			<xs:element name="purpose" type="xs:string" minOccurs="0"/>
+			<xs:element name="milestone" type="xs:string" minOccurs="0"/>
+		</xs:sequence>
+	</xs:complexType>
+
+	<xs:complexType name="rulesType">
+		<xs:sequence>
+			<xs:element name="rule" type="ics:ruleType" minOccurs="1" maxOccurs="unbounded"/>
+		</xs:sequence>
+	</xs:complexType>
+
+	<xs:complexType name="ruleType">
+		<xs:sequence>
+			<xs:element name="applicability" type="ics:applicabilityType"/>
+			<xs:element name="style" type="ics:styleType" minOccurs="0"/>
+		</xs:sequence>
+		<xs:attribute name="name" type="xs:string" use="required"/>
+		<xs:attribute name="ifcVersion" type="ics:ifcVersionList" use="required"/>
+		<xs:attribute name="identifier" type="xs:string" use="optional"/>
+		<xs:attribute name="description" type="xs:string" use="optional"/>
+		<xs:attribute name="instructions" type="xs:string" use="optional"/>
+	</xs:complexType>
+
+	<xs:complexType name="styleType">
+		<xs:attribute name="color" type="ics:rgbHex" use="optional"/>
+		<xs:attribute name="transparency" type="ics:transparency" use="optional"/>
+	</xs:complexType>
+
+	<xs:simpleType name="rgbHex">
+		<xs:restriction base="xs:string">
+			<xs:pattern value="#[0-9A-Fa-f]{6}"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="transparency">
+		<xs:restriction base="xs:decimal">
+			<xs:minInclusive value="0"/>
+			<xs:maxInclusive value="1"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="ifcVersionList">
+		<xs:list>
+			<xs:simpleType>
+				<xs:restriction base="xs:string">
+					<xs:minLength value="1"/>
+					<xs:enumeration value="IFC2X3"/>
+					<xs:enumeration value="IFC4"/>
+					<xs:enumeration value="IFC4X3_ADD2"/>
+				</xs:restriction>
+			</xs:simpleType>
+		</xs:list>
+	</xs:simpleType>
+
+	<!-- Facet types mirrored from IDS 1.0 -->
+	<xs:complexType name="entityType">
+		<xs:sequence>
+			<xs:element name="name" type="ics:idsValue"/>
+			<xs:element name="predefinedType" type="ics:idsValue" minOccurs="0"/>
+		</xs:sequence>
+	</xs:complexType>
+
+	<xs:complexType name="idsValue">
+		<xs:choice minOccurs="1">
+			<xs:element name="simpleValue" type="xs:string" minOccurs="1" maxOccurs="1"/>
+			<xs:element ref="xs:restriction" minOccurs="1" maxOccurs="1"/>
+		</xs:choice>
+	</xs:complexType>
+
+	<xs:complexType name="classificationType">
+		<xs:sequence>
+			<xs:element name="value" type="ics:idsValue" minOccurs="0"/>
+			<xs:element name="system" type="ics:idsValue" minOccurs="1"/>
+		</xs:sequence>
+	</xs:complexType>
+
+	<xs:complexType name="partOfType">
+		<xs:sequence>
+			<xs:element name="entity" type="ics:entityType" minOccurs="1"/>
+		</xs:sequence>
+		<xs:attribute name="relation" type="ics:relations" use="optional"/>
+	</xs:complexType>
+
+	<xs:complexType name="applicabilityType">
+		<xs:sequence>
+			<xs:element name="entity" type="ics:entityType" minOccurs="0"/>
+			<xs:element name="partOf" type="ics:partOfType" minOccurs="0" maxOccurs="unbounded"/>
+			<xs:element name="classification" type="ics:classificationType" minOccurs="0" maxOccurs="unbounded"/>
+			<xs:element name="attribute" type="ics:attributeType" minOccurs="0" maxOccurs="unbounded"/>
+			<xs:element name="property" type="ics:propertyType" minOccurs="0" maxOccurs="unbounded"/>
+			<xs:element name="material" type="ics:materialType" minOccurs="0" maxOccurs="unbounded"/>
+		</xs:sequence>
+	</xs:complexType>
+
+	<xs:complexType name="propertyType">
+		<xs:sequence>
+			<xs:element name="propertySet" type="ics:idsValue"/>
+			<xs:element name="baseName" type="ics:idsValue"/>
+			<xs:element name="value" type="ics:idsValue" minOccurs="0"/>
+		</xs:sequence>
+		<xs:attribute name="dataType" type="ics:upperCaseName" use="optional"/>
+		<xs:attribute name="uri" type="xs:anyURI" use="optional"/>
+	</xs:complexType>
+
+	<xs:complexType name="attributeType">
+		<xs:sequence>
+			<xs:element name="name" type="ics:idsValue"/>
+			<xs:element name="value" type="ics:idsValue" minOccurs="0"/>
+		</xs:sequence>
+	</xs:complexType>
+
+	<xs:complexType name="materialType">
+		<xs:sequence>
+			<xs:element name="value" type="ics:idsValue" minOccurs="0"/>
+		</xs:sequence>
+		<xs:attribute name="uri" type="xs:anyURI" use="optional"/>
+	</xs:complexType>
+
+	<xs:simpleType name="relations">
+		<xs:restriction base="xs:string">
+			<xs:enumeration value="IFCRELAGGREGATES"/>
+			<xs:enumeration value="IFCRELASSIGNSTOGROUP"/>
+			<xs:enumeration value="IFCRELCONTAINEDINSPATIALSTRUCTURE"/>
+			<xs:enumeration value="IFCRELNESTS"/>
+			<xs:enumeration value="IFCRELVOIDSELEMENT IFCRELFILLSELEMENT"/>
+		</xs:restriction>
+	</xs:simpleType>
+
+	<xs:simpleType name="upperCaseName">
+		<xs:restriction base="xs:normalizedString">
+			<xs:pattern value="[A-Z]+"/>
+		</xs:restriction>
+	</xs:simpleType>
+</xs:schema>

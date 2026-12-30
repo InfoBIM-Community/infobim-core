@@ -7,6 +7,7 @@ from typing import Any, Callable, ClassVar, Dict, List, NamedTuple, Optional, Se
 import ezdxf
 from ezdxf import units as dxf_units
 
+from infobim.drawing.adapter.paper_scale import FederatedPaperScale
 from infobim.drawing.adapter.transformation_payload import TransformationPayloadPath
 from infobim.drawing.adapter.view_viewport import DxfViewportRegions
 from infobim.ifc.adapter.element_index import IfcElementIndex
@@ -77,7 +78,6 @@ class FederatedDrawingViews:
     THICKNESS_METRES: ClassVar[float] = 0.001
     REGION_KEYS: ClassVar[Tuple[str, ...]] = ("minX", "minY", "maxX", "maxY")
     PAPER_KEY: ClassVar[str] = "paperPerModel"
-    DRAWING_PSET: ClassVar[str] = "EPset_Drawing"
     ORIGIN_IDENTIFIER: ClassVar[str] = "DrawingOrigin"
 
     @classmethod
@@ -386,7 +386,7 @@ class FederatedDrawingViews:
         properties: List[Any] = [
             model.createIfcPropertySingleValue(name, None, model.create_entity("IfcLabel", value), None) for name, value in values.items()
         ]
-        pset: Any = model.createIfcPropertySet(ifcopenshell.guid.new(), None, cls.DRAWING_PSET, None, properties)
+        pset: Any = model.createIfcPropertySet(ifcopenshell.guid.new(), None, FederatedPaperScale.PSET, None, properties)
         model.createIfcRelDefinesByProperties(ifcopenshell.guid.new(), None, None, None, [annotation], pset)
 
     @classmethod

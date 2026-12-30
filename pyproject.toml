@@ -7,19 +7,21 @@ name = "infobim"
 authors = [
     { name = "Elias Magalhães", email = "elias@brasidata.com" }
 ]
-version = "1.2.0"
+version = "1.3.0"
 description = "InfoBIM"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "ontobdc>=1.2.0",
-    "brasidatacenter>=1.1.0",
+    "ontobdc>=1.3.0",
+    "brasidatacenter>=1.3.0",
     "openpyxl>=3.1",
     "matplotlib>=3.8",
     "PyYAML>=6.0",
     "textual-datepicker>=0.2.4",
     "ezdxf>=1.4.4,<2",
     "ifcopenshell",
+    "ifctester>=0.8.0",
+    "xmlschema>=2.0",
     # ifcopenshell's EXPRESS rule runner (validate(..., express_rules=True)) imports _pytest.assertion and declares no dependency on it.
     "pytest>=8",
     "PyMuPDF>=1.24",
@@ -53,6 +55,8 @@ include = ["infobim*"]
 infobim = [
     "context/ontology/*.ttl",
     "project/ontology/*.ttl",
+    "drawing/ontology/*.ttl",
+    "drawing/fixture/*.dxf",
     "view/plugin/asset/js/*.js",
     "view/plugin/asset/image/*",
     "3d/asset/*.html",
@@ -65,6 +69,11 @@ infobim = [
     "3d/asset/fixture/*.ifcx",
     "drawing/node/*.mjs",
     "drawing/node/package*.json",
+    "ics/schema/*.xsd",
+    "ics/example/*.icsx",
+    "ics/*.md",
+    "ids/schema/*.xsd",
+    "ids/example/*.ids",
     "**/*.yaml",
     "**/*.qml",
     "i18n/locale/*.yaml",

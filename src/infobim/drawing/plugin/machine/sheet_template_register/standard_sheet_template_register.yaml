@@ -1,0 +1,64 @@
+statechart:
+  name: StandardSheetTemplateRegister
+  label:
+    en: "InfoBIM Sheet Template Registration"
+    pt-br: "Registro de Modelo de Prancha InfoBIM"
+  description:
+    en: "Register a DXF sheet template as an entity of the project."
+    pt-br: "Registra um modelo de prancha DXF como entidade do projeto."
+
+  root state:
+    name: standard_sheet_template_register
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state, before the template is registered."
+          pt-br: "Estado inicial, antes de o modelo ser registrado."
+        transitions:
+          - target: sheet_template_ontology_ready
+            guard: handler.can_transit_to(to_state = SheetTemplateRegisterProcessStatePort.SHEET_TEMPLATE_ONTOLOGY_READY)
+            action: handler.perform_state_transition(to_state = SheetTemplateRegisterProcessStatePort.SHEET_TEMPLATE_ONTOLOGY_READY)
+            contract:
+              - after: handler.validate_state_transition(from_state = SheetTemplateRegisterProcessStatePort.UNDEFINED, to_state = SheetTemplateRegisterProcessStatePort.SHEET_TEMPLATE_ONTOLOGY_READY)
+
+      - name: sheet_template_ontology_ready
+        label:
+          en: "Ontology Ready"
+          pt-br: "Ontologia Pronta"
+        description:
+          en: "The SheetTemplate ontology is in the project."
+          pt-br: "A ontologia SheetTemplate está no projeto."
+        transitions:
+          - target: sheet_template_dataset_ready
+            guard: handler.can_transit_to(to_state = SheetTemplateRegisterProcessStatePort.SHEET_TEMPLATE_DATASET_READY)
+            action: handler.perform_state_transition(to_state = SheetTemplateRegisterProcessStatePort.SHEET_TEMPLATE_DATASET_READY)
+            contract:
+              - after: handler.validate_state_transition(from_state = SheetTemplateRegisterProcessStatePort.SHEET_TEMPLATE_ONTOLOGY_READY, to_state = SheetTemplateRegisterProcessStatePort.SHEET_TEMPLATE_DATASET_READY)
+
+      - name: sheet_template_dataset_ready
+        label:
+          en: "Dataset Ready"
+          pt-br: "Dataset Pronto"
+        description:
+          en: "The project has the dataset of SheetTemplate."
+          pt-br: "O projeto tem o dataset de SheetTemplate."
+        transitions:
+          - target: sheet_template_written
+            guard: handler.can_transit_to(to_state = SheetTemplateRegisterProcessStatePort.SHEET_TEMPLATE_WRITTEN)
+            action: handler.perform_state_transition(to_state = SheetTemplateRegisterProcessStatePort.SHEET_TEMPLATE_WRITTEN)
+            contract:
+              - after: handler.validate_state_transition(from_state = SheetTemplateRegisterProcessStatePort.SHEET_TEMPLATE_DATASET_READY, to_state = SheetTemplateRegisterProcessStatePort.SHEET_TEMPLATE_WRITTEN)
+
+      - name: sheet_template_written
+        type: final
+        label:
+          en: "Template Written"
+          pt-br: "Modelo Gravado"
+        description:
+          en: "The template entity and its index entry are written."
+          pt-br: "A entidade do modelo e sua entrada no índice estão gravadas."

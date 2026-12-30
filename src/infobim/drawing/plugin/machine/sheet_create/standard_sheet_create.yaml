@@ -1,0 +1,50 @@
+statechart:
+  name: StandardSheetCreate
+  label:
+    en: "InfoBIM Drawing Sheet Creation"
+    pt-br: "Criação de Prancha InfoBIM"
+  description:
+    en: "Create a drawing sheet in the federated IFC from a sheet template."
+    pt-br: "Cria uma prancha no IFC federado a partir de um modelo de prancha."
+
+  root state:
+    name: standard_sheet_create
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state, before the sheet is created."
+          pt-br: "Estado inicial, antes de a prancha ser criada."
+        transitions:
+          - target: sheet_file_written
+            guard: handler.can_transit_to(to_state = SheetCreateProcessStatePort.SHEET_FILE_WRITTEN)
+            action: handler.perform_state_transition(to_state = SheetCreateProcessStatePort.SHEET_FILE_WRITTEN)
+            contract:
+              - after: handler.validate_state_transition(from_state = SheetCreateProcessStatePort.UNDEFINED, to_state = SheetCreateProcessStatePort.SHEET_FILE_WRITTEN)
+
+      - name: sheet_file_written
+        label:
+          en: "Sheet File Written"
+          pt-br: "Arquivo da Prancha Gravado"
+        description:
+          en: "The IFC file of the sheet is in the federation directory."
+          pt-br: "O arquivo IFC da prancha está no diretório da federação."
+        transitions:
+          - target: sheet_indexed
+            guard: handler.can_transit_to(to_state = SheetCreateProcessStatePort.SHEET_INDEXED)
+            action: handler.perform_state_transition(to_state = SheetCreateProcessStatePort.SHEET_INDEXED)
+            contract:
+              - after: handler.validate_state_transition(from_state = SheetCreateProcessStatePort.SHEET_FILE_WRITTEN, to_state = SheetCreateProcessStatePort.SHEET_INDEXED)
+
+      - name: sheet_indexed
+        type: final
+        label:
+          en: "Sheet Indexed"
+          pt-br: "Prancha Indexada"
+        description:
+          en: "The sheet is in the index of federated sheets."
+          pt-br: "A prancha está no índice de pranchas federadas."

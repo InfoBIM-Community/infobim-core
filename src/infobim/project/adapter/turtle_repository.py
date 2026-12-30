@@ -34,10 +34,19 @@ class TurtleEntityRepository(EntityRepositoryPort):
         return bool(self._files(dataset_path)) and self._facade(dataset_path) is not None
 
     def create_data_source(self, dataset_path: Path) -> Path:
-        raise NotImplementedError(
-            "The Turtle files of a dataset are made by the process that models "
-            "its entities, not by the repository."
-        )
+        facade: Optional[EntityFacade] = self._facade(dataset_path)
+        if facade is None or facade.entity_iri != "https://infobim.org/ontology/ns#SheetTemplate":
+            raise NotImplementedError(
+                "The Turtle files of a dataset are made by the process that models "
+                "its entities, not by the repository."
+            )
+        directory: Path = dataset_path / ProjectContract.PAYLOAD_DIRECTORY_NAME / self.TRIPLE_DIRECTORY_NAME
+        directory.mkdir(parents=True, exist_ok=True)
+        file: Path = directory / "entities.ttl"
+        if file.is_file():
+            raise FileExistsError(f"The Turtle data source {file} already exists.")
+        file.write_text("", encoding=self.ENCODING)
+        return file
 
     def data_source_path(self, dataset_path: Path) -> Path:
         files: List[Path] = self._files(dataset_path)
@@ -79,18 +88,31 @@ class TurtleEntityRepository(EntityRepositoryPort):
                 raise ValueError(f"The facade of the entity declares no field {unknown}.")
 
             located: Optional[Tuple[Path, Graph, Any]] = self._locate(dataset_path, facade, identifier)
+            created: bool = located is None
             if located is None:
-                raise LookupError(
-                    f"The Turtle data source has no entity {identifier}; the repository changes entities, it does not create them."
-                )
+                if facade.entity_iri != "https://infobim.org/ontology/ns#SheetTemplate":
+                    raise LookupError(
+                        f"The Turtle data source has no entity {identifier}; the repository changes entities, it does not create them."
+                    )
+                if not identifier.strip():
+                    raise ValueError("A Turtle entity needs a global id.")
+                file = self.data_source_path(dataset_path)
+                graph = self._parse(file)
+                subject = URIRef(f"urn:infobim:{facade.identifier}/{identifier}")
+                graph.add((subject, RDF.type, URIRef(facade.entity_iri)))
+                located = (file, graph, subject)
 
             file, graph, subject = located
             current: Dict[str, str] = self._row(graph, subject, facade)
-            changed: bool = False
+            changed: bool = created
             name: str
             for name, value in row.items():
                 text: str = "" if value is None else str(value)
-                if name == self.IDENTIFIER_COLUMN or text == current.get(name, ""):
+                if name == self.IDENTIFIER_COLUMN:
+                    if created:
+                        self._set(graph, subject, URIRef(fields[name].maps_to_resource), identifier)
+                    continue
+                if text == current.get(name, ""):
                     continue
 
                 self._set(graph, subject, URIRef(fields[name].maps_to_resource), text)
@@ -118,7 +140,10 @@ class TurtleEntityRepository(EntityRepositoryPort):
         return facade
 
     def _parse(self, file: Path) -> Graph:
-        return Graph().parse(str(file), format="turtle")
+        graph: Graph = Graph()
+        if file.is_file() and file.stat().st_size:
+            graph.parse(str(file), format="turtle")
+        return graph
 
     def _row(self, graph: Graph, subject: Any, facade: EntityFacade) -> Dict[str, str]:
         return {

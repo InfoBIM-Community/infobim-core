@@ -8,6 +8,7 @@ from ontobdc.cli.domain.response.command import CommandResponse
 from ontobdc.shared.adapter.parameter import RequiredParameter
 
 from infobim.drawing.adapter.federated_view import FederatedDrawingViews
+from infobim.drawing.adapter.paper_scale import FederatedPaperScale
 from infobim.drawing.adapter.taxonomy import DrawingViewContextKeys
 from infobim.drawing.plugin.command.view import DrawingViewDiscoveryCommand
 
@@ -22,8 +23,6 @@ class DrawingViewsFederatePaperCommand(DrawingViewDiscoveryCommand):
     in millimetres, drawn at the scale, so the annotation takes the scale times that of the building. The file is not copied or changed.
     """
 
-    PDF_SUFFIX: ClassVar[str] = ".pdf"
-    IMAGE_SUFFIXES: ClassVar[List[str]] = [".png", ".jpg", ".jpeg", ".webp"]
     SCALE_PATTERN: ClassVar["re.Pattern[str]"] = re.compile(r"1:([1-9][0-9]*)")
 
     METADATA: CliCommandMetadata = CliCommandMetadata(
@@ -100,11 +99,11 @@ class DrawingViewsFederatePaperCommand(DrawingViewDiscoveryCommand):
         page: str = str(RequiredParameter.of(context, "paper_page"))
         scale: str = str(RequiredParameter.of(context, "paper_scale"))
 
-        if drawing.suffix.lower() != self.PDF_SUFFIX and drawing.suffix.lower() not in self.IMAGE_SUFFIXES:
-            raise ValueError(f"The file {drawing.name} is not a PDF or an image ({', '.join([self.PDF_SUFFIX, *self.IMAGE_SUFFIXES])}).")
+        if drawing.suffix.lower() != FederatedPaperScale.PDF_SUFFIX and drawing.suffix.lower() not in FederatedPaperScale.IMAGE_SUFFIXES:
+            raise ValueError(f"The file {drawing.name} is not a PDF or an image ({', '.join([FederatedPaperScale.PDF_SUFFIX, *FederatedPaperScale.IMAGE_SUFFIXES])}).")
         if not page.isdigit() or int(page) < 1:
             raise ValueError(f"The page {page} is not a page number: they start at 1.")
-        if drawing.suffix.lower() != self.PDF_SUFFIX and int(page) != 1:
+        if drawing.suffix.lower() != FederatedPaperScale.PDF_SUFFIX and int(page) != 1:
             raise ValueError(f"The image {drawing.name} has one page, and the page {page} was asked.")
         found = self.SCALE_PATTERN.fullmatch(scale)
         if found is None:

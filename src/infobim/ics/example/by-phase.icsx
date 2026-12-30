@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ics xmlns="https://infobim.org/ICS" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="1.0">
+  <info>
+    <title>Colors by phase</title>
+    <description>Example visualization rules. Colors are examples, not an official palette.</description>
+    <purpose>Show demolish and construct elements by a phase property.</purpose>
+  </info>
+  <rules>
+    <rule name="Demolish" ifcVersion="IFC4" identifier="demolish">
+      <applicability>
+        <property dataType="IFCLABEL">
+          <propertySet>
+            <simpleValue>Pset_InfoBIM_Fase</simpleValue>
+          </propertySet>
+          <baseName>
+            <simpleValue>Fase</simpleValue>
+          </baseName>
+          <value>
+            <simpleValue>Demolir</simpleValue>
+          </value>
+        </property>
+      </applicability>
+      <style color="#D32F2F" transparency="0"/>
+    </rule>
+    <rule name="Construct" ifcVersion="IFC4" identifier="construct">
+      <applicability>
+        <property dataType="IFCLABEL">
+          <propertySet>
+            <simpleValue>Pset_InfoBIM_Fase</simpleValue>
+          </propertySet>
+          <baseName>
+            <simpleValue>Fase</simpleValue>
+          </baseName>
+          <value>
+            <simpleValue>Construir</simpleValue>
+          </value>
+        </property>
+      </applicability>
+      <style color="#F2C230" transparency="0"/>
+    </rule>
+  </rules>
+</ics>

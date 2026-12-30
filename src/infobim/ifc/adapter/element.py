@@ -10,6 +10,7 @@ from infobim.ifc.adapter.element_triples import IfcElementTriples
 from infobim.ifc.adapter.project_descriptor import IfcProjectDescriptor
 from infobim.ifc.adapter.readonly_model import IfcReadonlyModel
 from infobim.project.domain.model.contract import ProjectContract
+from infobim.project.plugin.check.is_cache_directory_ready.check import cache_directory
 
 
 class IfcElementEntity:
@@ -95,6 +96,10 @@ class IfcElementEntity:
         of a federated layout of a drawing is in that file and in no model of the project. The entity is an
         IfcProduct, which is what a model places and draws: a wall, a space, a storey or an annotation.
 
+        When the model named is a file of the cache that joins elements of the federation, the model of one of them is
+        its own file of the federation, the one the join is made of: what is written in the cache is not in the federation,
+        and the next join does not have it.
+
         Raises:
             FileNotFoundError: the named model, or the file the index says holds the element, is not a file.
             LookupError: the project's RO-Crate cannot be read, or the GlobalId is the one of an entity that is not an IfcProduct.
@@ -116,6 +121,8 @@ class IfcElementEntity:
         candidates: List[Path] = sorted(models)
         if model_path is None:
             candidates.extend(cls._federated(project_path, guid))
+        elif candidates[0].parent == cache_directory(project_path).resolve():
+            candidates = [*cls._federated(project_path, guid), *candidates]
 
         for path in candidates:
             model: Any = IfcReadonlyModel.open(path)
