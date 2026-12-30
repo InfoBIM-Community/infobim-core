@@ -44,13 +44,16 @@ class SheetTemplateDxf:
         """
         Copy the template to ``destination`` with the title block attributes filled.
 
+        A tag of the template with no value is written blank: the title block fields are not mandatory.
+
         Raises:
-            ValueError: a tag of the template has no value, or a value names a tag the template does not have.
+            ValueError: a value names a tag the template does not have.
         """
         fields: List[str] = cls.fields_of(template)
-        missing: List[str] = [tag for tag in fields if not str(values.get(tag, "")).strip()]
-        if missing:
-            raise ValueError(f"The sheet has no value for the title block field(s) {missing}.")
+        # A title block field is not mandatory: one with no value is written blank.
+        values = {tag: (str(values[tag]) if tag in values and str(values[tag]).strip() else "") for tag in fields} | {
+            tag: value for tag, value in values.items() if tag not in fields
+        }
         unknown: List[str] = sorted(tag for tag in values if tag not in fields)
         if unknown:
             raise ValueError(f"The template {template} has no title block field {unknown}.")
